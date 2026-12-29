@@ -13,8 +13,11 @@ These pairs show the same scenes. Click either image to inspect its original 640
 | [![Flight scene with dark windows and engine](docs/dos-space.png)](docs/dos-space.png) | [![Flight scene with colored windows and engine](docs/native-space.png)](docs/native-space.png) |
 | [![Control room with orange viewport](docs/dos-room.png)](docs/dos-room.png) | [![Control room with blue viewport and colored instruments](docs/native-room.png)](docs/native-room.png) |
 | [![Planet map with blue sun](docs/dos-map.png)](docs/dos-map.png) | [![Planet map with yellow sun](docs/native-map.png)](docs/native-map.png) |
+| [![Scaler after 4.17 seconds of holding right](docs/dos-scaler.png)](docs/dos-scaler.png) | [![Native scaler after the same hold](docs/native-scaler.png)](docs/native-scaler.png) |
+| [![Gravity room after selecting the purple dinosaur and falling down](docs/dos-gravity.png)](docs/dos-gravity.png) | [![Native gravity room after the same selection and fall](docs/native-gravity.png)](docs/native-gravity.png) |
+| [![Pinball 3.384 seconds after launch](docs/dos-pinball.png)](docs/dos-pinball.png) | [![Native pinball at the same time, with 225 points](docs/native-pinball.png)](docs/native-pinball.png) |
 
-The left column uses the bundled DOSBox SVN executable, Windows 3.1 S3 640×480 true-color driver and original game. Capture used windowed surface output with no scaler and mouse locking disabled. The title bar is part of the guest display. Results may differ with other drivers or configurations.
+The left column uses DOSBox SVN, the Windows 3.1 S3 640×480 true-color driver and original game. Capture used windowed surface output with no scaler and mouse locking disabled. The first five pairs come from continuous play. The three activities use isolated starts and muted output. The title bar is part of the guest display. Results may differ with other drivers or configurations.
 
 The right column comes straight from the native framebuffer. The renderer reads the background palette and applies the animation files' palette offsets. This recovers colors missing in the DOSBox title and flight captures. The screenshots document this particular comparison. They do not certify every color, transition or animation against period hardware.
 
