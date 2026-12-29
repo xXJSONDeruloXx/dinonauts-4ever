@@ -26,6 +26,29 @@ try
         check(!city.clipped && (city.recoveredRows == 2 || !city.recoveredRows), "city clock alignment");
     }
     Engine e(disc);
+    check(scriptDelay(3, true) == 4950 && scriptDelay(60, false) == 3300, "script timer units");
+    {
+        Engine dialogue(disc);
+        dialogue.load(dialogue.labels.at("jam2.sct"));
+        bool found = false;
+        for (int i = 0; i < int(dialogue.groups.size()); ++i)
+        {
+            auto &group = dialogue.groups[i];
+            auto &cue = group.actions.front();
+            if (cue.snd != "vo/thorny/2036.voc")
+                continue;
+            found = true;
+            check(cue.pauseMs == 1650, "dialogue pause units");
+            dialogue.events.clear();
+            group.enabled = true;
+            dialogue.execute(i, 0);
+            auto &clip = disc.sound(cue.snd);
+            int end = int(clip.pcm.size() * 1000 / clip.rate);
+            check(dialogue.events.size() == 1 && dialogue.events.front().when == end + 1650,
+                  "dialogue pause must follow the sample");
+        }
+        check(found, "dialogue cue missing");
+    }
     e.load(e.labels.at("trvyscrb.sct"));
     e.tick(0);
     auto ship = std::find_if(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 7500; });

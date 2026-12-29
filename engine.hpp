@@ -8,6 +8,12 @@
 namespace jeep
 {
 using Words = std::vector<std::string>;
+// Legacy JEEP seconds use 30 script ticks. Measured against a silent
+// Windows 3.1 guest, each tick took roughly 55 ms.
+inline int scriptDelay(int count, bool seconds)
+{
+    return std::clamp(count, 0, 100000) * 55 * (seconds ? 30 : 1);
+}
 inline int number(std::string_view s, int fallback = 0)
 {
     int i = 0;
@@ -67,6 +73,7 @@ struct Action
     std::string op, arg, pic, snd, fileRange;
     bool variable = false;
     int setSpeed = 0;
+    int pauseMs = 0;
     int x = 0, y = 0, z = 0, lo = 0, hi = 99999, delay = 0, speed = 1;
     bool chain = false, repeat = false, hold = false, visible = false, flipX = false, flipY = false;
     Words change;
@@ -447,7 +454,7 @@ struct Engine
                 {
                     bool seconds = get(1) == "secs";
                     j = seconds ? 3 : 2;
-                    a.delay = std::max(0, num(j - 1)) * (seconds ? 1000 : 55);
+                    a.delay = scriptDelay(num(j - 1), seconds);
                     while (j < int(w.size()) && get(j) == "0")
                         ++j;
                     if (!a.delay)
@@ -458,7 +465,16 @@ struct Engine
                 a.op = get(j);
                 a.arg = get(j + 1);
                 if (a.op == "sound")
+                {
                     a.snd = a.arg;
+                    // In the Win3.1 reference, pause 40 adds about 2.2 s
+                    // and pause secs 3 adds about 5 s after the same voice.
+                    if (get(j + 2) == "pause")
+                    {
+                        bool seconds = get(j + 3) == "secs";
+                        a.pauseMs = scriptDelay(num(j + (seconds ? 4 : 3)), seconds);
+                    }
+                }
                 a.chain = std::find(w.begin(), w.end(), "clicknext") != w.end();
             }
             else if (t.starts_with("anim"))
@@ -668,7 +684,7 @@ struct Engine
                 missing.insert(a.snd);
         }
         if (!a.repeat)
-            events.push_back({now + duration, group, -index - 1});
+            events.push_back({now + duration + a.pauseMs, group, -index - 1});
     }
     void slideMusic()
     {

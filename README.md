@@ -34,7 +34,7 @@ Click the original hotspots. Hold a crane arrow to move continuously. Hold the s
 
 ## What works
 
-The automated journey starts at boot and uses 109 timed clicks to visit the seven planets, repair the machine, reach the final destination, roll credits and return to the map. The extended route uses 185 clicks. It also plays the optional introduction, launches all eight activities from the control room, tries alternate stadium choices, tests the six Chronos videos and opens the zoo map.
+The automated journey starts at boot and uses 110 timed clicks to visit the seven planets, repair the machine, reach the final destination, roll credits and return to the map. The extended route uses 186 clicks. It also plays the optional introduction, launches all eight activities from the control room, tries alternate stadium choices, tests the six Chronos videos and opens the zoo map.
 
 The extended run enters **148 of 149 master entries** through gameplay, including brief redirects. The exception is slot 69, a duplicate map redirect bypassed by the two neighboring scripts. The test renders 131 distinct entries at its sampling points. Both routes reload a saved input replay and check the final frame and script flags. The tests use accelerated game time with long waits between clicks. They do not prove every interaction works in real time.
 
@@ -121,6 +121,19 @@ These thresholds were calibrated on one 1995 Windows copy. Timings can vary. The
 
 The Python tool swaps each target scene into the starting slot of a disposable SYSTEM.BAG and runs the Windows original under WineVDM for four seconds. Add `--slots 2 14` for a quick title and map capture. The comparator expects a complete run and returns a failure for missing or invalid captures.
 
-For each of 115 distinct scene scripts, the comparator takes the last original capture and checks every pixel against native frames at 100 ms intervals from 0 to 4.5 seconds or until the scene changes. On the tested copy the best frame per scene averaged **98.65% exact RGB agreement** across 640×480 pixels. Static backgrounds can dominate this number. The test excludes activities and routing scripts, allows different animation phases and measures neither gameplay nor audio. The five DOSBox examples above come from a separate continuous run.
+For each of 115 distinct scene scripts, the comparator takes the last original capture and checks every pixel against native frames at 100 ms intervals from 0 to 4.5 seconds or until the scene changes. On the tested copy the best frame per scene averaged **98.66% exact RGB agreement** across 640×480 pixels. Static backgrounds can dominate this number. The test excludes activities and routing scripts, allows different animation phases and measures neither gameplay nor audio. The five DOSBox examples above come from a separate continuous run.
+
+### Script timing
+
+I ran short timing probes with the original executable and disposable copies of the boot script in muted DOSBox. Each probe showed the same blank background before advancing. The timer runs measured time until the page changed. The voice runs measured the added delay relative to playing the same voice with no pause.
+
+| Instruction | Measured delay | Native model |
+|---|---:|---:|
+| `timer 60` | 3.19 s | 3.30 s |
+| `timer secs 3` | 5.00 s | 4.95 s |
+| `pause 40` | 2.25 s | 2.20 s |
+| `pause secs 3` | 5.00 s | 4.95 s |
+
+The interpreter uses 55 ms per tick and 30 ticks per script second for these commands. Reference frames were sampled every 200–250 ms. These are estimates from one guest configuration.
 
 For motion studies use a separate directory with, for example, `--slots 27 110 --seconds 20`. These two scenes use numbered bitmap files for the ship. The native timing uses an estimated 100 ms per speed unit for that format. The 25-count movement in scene 110 took roughly eight seconds in the reference. The native version now takes 7.5 seconds. The reference machine's load affects these measurements.
