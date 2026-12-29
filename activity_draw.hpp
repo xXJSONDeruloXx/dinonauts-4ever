@@ -78,17 +78,23 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
     {
         for (int i = 0; i < 4; ++i)
             sprite("scaler2" + std::string(1, char('c' + i)), 160 + i * 80, 416, i == animal);
-        sprite("scaler2a", 238, 280);
-        sprite("scaler2b", 340, 283);
-        sprite("scaler1b", 236, 209);
-        sprite("scaler1b", 368, 201);
-        sprite("scaler1c", 239, 229);
-        sprite("scaler1c", 353, 229, 1);
-        auto id = "scaler3" + std::string(1, "bcad"[animal]);
-        auto &f = d.image(id + ".mbm").frames[0];
-        int w = f.w * (5 + level) / 5, h = f.h * (5 + level) / 5;
-        sprite(id, (side ? 528 : 102) - w / 2, 393 - h, (now - press < 240) ? 1 : 0, w, h);
-        sprite(id, side ? 92 : 518, 383, 0, 15, 15);
+        bool pressing = now - scalePress < 115;
+        sprite("scaler2a", 238, 280, pressing && !side);
+        sprite("scaler2b", 340, 283, pressing && side);
+        int phase = (now - since) / 125;
+        sprite("scaler1b", 236, 209, phase);
+        sprite("scaler1b", 368, 201, phase);
+        sprite("scaler1c", 239, 229, phase);
+        sprite("scaler1c", 353, 229, phase + 1);
+        auto figure = [&](char letter, int x, int y, int percent) {
+            auto id = "scaler3" + std::string(1, letter);
+            auto &f = d.image(id + ".mbm").frames.front();
+            int w = f.w * percent / 100, h = f.h * percent / 100;
+            int pose = (now - press < 240 ? 1 : 0) + (percent < 65 ? 3 : 0);
+            sprite(id, x - w / 2, y - h, pose, w, h);
+        };
+        figure("bcad"[animal], 104, animal == 3 ? 352 : 405, 110 - level);
+        figure('e', 527, 400, 10 + level);
     }
     else if (name == "xxxclock")
     {

@@ -16,6 +16,15 @@ struct Activity
     int grid = 2, choice = 0, selected = -1, hint = 0, solved = -1;
     std::array<int, 16> tiles{};
     int animal = 0, side = 0, level = 0, dir = 0, previousDir = 0, turn = 0;
+    int scaleSound = -10000, scalePress = -10000;
+    int repeatDelay(int x, int y) const
+    {
+        if (name == "crane" && x >= 110 && x < 276 && y >= 360 && y < 420)
+            return 460;
+        if (name == "scaler" && y >= 280 && y < 332 && ((x >= 238 && x < 287) || (x >= 340 && x < 397)))
+            return 110;
+        return 0;
+    }
     int instrument = 0, note = -1, book = -1;
     bool recording = false;
     struct Note
@@ -173,14 +182,21 @@ struct Activity
             if (in(160, 410, 320, 65))
             {
                 animal = (x - 160) / 80;
-                level = 0;
                 sound(d, play, "dinoface");
             }
-            if (in(227, 255, 180, 90))
+            if (repeatDelay(x, y))
             {
                 side = x < 318 ? 0 : 1;
-                level = std::clamp(level + (side ? 1 : -1), -3, 3);
-                sound(d, play, "grwshrnk");
+                int previous = level;
+                level = std::clamp(level + (side ? 1 : -1), 0, 100);
+                scalePress = now;
+                if (previous != level && now >= scaleSound)
+                {
+                    auto &effect = d.sound("grwshrnk.voc");
+                    scaleSound = now + int(effect.pcm.size() * 1000 / effect.rate);
+                    if (play)
+                        play(effect);
+                }
             }
         }
         else if (name == "turvy")

@@ -115,6 +115,14 @@ try
         tap(250, 300);
         check(a.level == 0, "scale down");
     }
+    for (int i = 0; i < 110; ++i)
+        tap(365, 300);
+    check(a.level == 100, "scale limit");
+    tap(190, 438);
+    check(a.level == 100 && a.animal == 0, "changing dinosaurs preserves the scale");
+    for (int i = 0; i < 37; ++i)
+        tap(250, 300);
+    check(a.level == 63, "reverse scale");
     enter("xxxclock");
     tap(325, 384);
     int start = a.clockMinutes(e.now);

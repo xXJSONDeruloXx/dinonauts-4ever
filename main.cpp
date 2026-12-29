@@ -104,6 +104,12 @@ try
     if (test && native)
         SetEnvironmentVariableW(L"JEEP_MUTE", L"1");
     int seconds = 0;
+    int samplePeriod = 1000;
+    if (auto period = _wgetenv(L"JEEP_CAPTURE_MS"))
+    {
+        samplePeriod = stoi(period);
+        check(samplePeriod >= 50 && samplePeriod <= 10000, "capture interval 50..10000 ms");
+    }
     struct Click
     {
         int t, x, y, hold;
@@ -154,6 +160,8 @@ try
     auto start = GetTickCount64();
     int next = 500, peak = 0;
     size_t action = 0;
+    int releaseAt = -1;
+    LPARAM heldPosition = 0;
     bool reported = false;
     while (WaitForSingleObject(pi.hProcess, 20) == WAIT_TIMEOUT)
     {
@@ -185,17 +193,28 @@ try
         if (ms >= next)
         {
             peak = max(peak, frame(s.hwnd, ms, argv[4]));
-            next += 1000;
+            next += samplePeriod;
+            if (next <= ms)
+                next = ms + samplePeriod;
         }
-        if (action < clicks.size() && ms >= clicks[action].t)
+        if (releaseAt >= 0 && ms >= releaseAt)
+        {
+            check(PostMessage(s.hwnd, WM_LBUTTONUP, 0, heldPosition), "release dispatch");
+            releaseAt = -1;
+        }
+        if (releaseAt < 0 && action < clicks.size() && ms >= clicks[action].t)
         {
             auto c = clicks[action++];
             auto xy = MAKELPARAM(c.x, c.y);
             check(PostMessage(s.hwnd, WM_MOUSEMOVE, 0, xy) && PostMessage(s.hwnd, WM_LBUTTONDOWN, MK_LBUTTON, xy),
                   "click dispatch");
             if (c.hold)
-                Sleep(c.hold);
-            check(PostMessage(s.hwnd, WM_LBUTTONUP, 0, xy), "release dispatch");
+            {
+                releaseAt = ms + c.hold;
+                heldPosition = xy;
+            }
+            else
+                check(PostMessage(s.hwnd, WM_LBUTTONUP, 0, xy), "release dispatch");
             cout << "{\"ms\":" << ms << ",\"posted\":[" << c.x << "," << c.y << "]}" << endl;
         }
     }
@@ -204,7 +223,7 @@ try
     CloseHandle(job);
     check(WaitForSingleObject(pi.hProcess, 5000) == WAIT_OBJECT_0, "child shutdown timeout");
     CloseHandle(pi.hProcess);
-    check(peak > 8 && action == clicks.size(), "no usable frame or missed input");
+    check(peak > 8 && action == clicks.size() && releaseAt < 0, "no usable frame or missed input");
     return 0;
 }
 catch (const exception &e)

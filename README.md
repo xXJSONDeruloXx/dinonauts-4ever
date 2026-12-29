@@ -1,4 +1,4 @@
-# JEEP Native · Public preview
+# Dinonauts 4ever · JEEP Native preview
 
 A work-in-progress C++20 runtime for the 1995 Windows edition of **Dinonauts: Adventures in Space**. Bring your own disc image. The native player reads the game's original scripts, artwork, animations, bitmap font and voices from the ISO. It runs without DOSBox, Windows 3.1 or WINJEEP.EXE.
 
@@ -22,7 +22,7 @@ The right column comes straight from the native framebuffer. The renderer reads 
 
     build\jeep-native.exe "D:\path\to\DINONAUTS.iso"
 
-Click the original hotspots. Hold the crane arrows to move continuously. The player keeps the 4:3 aspect ratio and uses Windows audio for the disc's voices, effects and General MIDI tracks. The MIDI sequencer uses a temporary file during playback.
+Click the original hotspots. Hold a crane arrow to move continuously. Hold the scaler arrows to transfer size between the two characters. The player keeps the 4:3 aspect ratio and uses Windows audio for the disc's voices, effects and General MIDI tracks. The MIDI sequencer uses a temporary file during playback.
 
 | Key | Action |
 |---|---|
@@ -53,9 +53,12 @@ These commands run without a virtual desktop or graphics driver. The audit enter
     build/jeep-journey disc.iso --branches
     build/test_activity disc.iso
     build/jeep-native disc.iso machine.sct 90000,55,36 92600@320,240:tool.ppm 93000,568,89 95500@320,240:part.ppm
+    build/jeep-native disc.iso scaler.app 1000:before.ppm 1100,365,300,4200 5500:middle.ppm 6000,365,300,7000 13500:after.ppm
     build/jeep-native disc.iso boot.sct 32000:title.ppm 34000,446,446 36500:menu.ppm 38000,446,350 43000:space.ppm 67000,595,447 70000:room.ppm 118000,595,447 122000:map.ppm
 
 Each argument after the starting page is an elapsed time in milliseconds followed by a colon and output path, or a comma and the two click coordinates. Add `@x,y` before the colon to capture the script cursor at that position. Events are processed in order. JSON lines on standard output report the zero-based page, sprite count, pending events and unresolved references.
+
+A fourth click field holds a control for the specified milliseconds. The scaler example holds right for 4.2 seconds and then another seven. Native snapshots and tests do not open an audio device.
 
 The exercise run also tries hotspot centers from fresh scene states. On the tested disc it loaded all 149 entries including 16 activity slots and tried 779 actions with no unresolved references. This checks resource resolution and dispatch. A successful click can still produce the wrong behavior.
 
@@ -101,7 +104,7 @@ Run from a logged-in Windows session. No screen interaction, administrator acces
 
 The first command runs a 50-second startup test. The second rechecks the JSONL log without launching the game. JSON on stdout reports checks. Exit 0 indicates a pass, 1 a failed assertion, 2 a runner error. Python 3.10+ uses only the standard library. Keep run directories private. Expect about 60 MiB per run.
 
-For custom runs supply a fresh output directory, duration in seconds (1–600) and optional clicks in strictly increasing milliseconds with client coordinates. A fourth comma-separated number holds the mouse button for that many milliseconds.
+For custom runs supply a fresh output directory, duration in seconds (1–600) and optional clicks in strictly increasing milliseconds with client coordinates. A fourth comma-separated number holds the mouse button for that many milliseconds. Capture continues during holds. Set `JEEP_CAPTURE_MS=250` to sample four times per second. The default is 1000 ms. For silent DOSBox runs set `nosound=true` and `mididevice=none` in the private test configuration.
 
     build\jeep.exe C:\vdm\otvdmw.exe C:\disc\WINJEEP.EXE C:\profile C:\runs\new02 60 34000,446,446 38000,446,350
     build\jeep.exe C:\dos\DOSBox.exe C:\dos\test.conf C:\dos C:\runs\dos01 162 42000,446,446 47000,380,305 78000,457,468 86000,457,475 145000,457,475

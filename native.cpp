@@ -106,7 +106,7 @@ try
     e.tick(0);
     for (int i = 3; i < argc; ++i)
     {
-        int ms = 0, x = 0, y = 0;
+        int ms = 0, x = 0, y = 0, hold = 0;
         int posAfter = 0;
         if (std::sscanf(argv[i], "%d@%d,%d:%n", &ms, &x, &y, &posAfter) == 3 && posAfter)
         {
@@ -115,12 +115,22 @@ try
             e.tick(ms);
             snapshot(e, argv[i] + posAfter, x, y);
         }
-        else if (std::sscanf(argv[i], "%d,%d,%d", &ms, &x, &y) == 3)
+        else if (std::sscanf(argv[i], "%d,%d,%d,%d", &ms, &x, &y, &hold) >= 3)
         {
-            if (ms < e.now || ms > 3600000)
+            if (ms < e.now || hold < 0 || hold > 3600000 || ms > 3600000 - hold)
                 throw std::runtime_error("click time");
             e.tick(ms);
+            int delay = e.activity.repeatDelay(x, y);
             e.click(x, y);
+            if (delay)
+                for (int t = ms + delay; t < ms + hold; t += delay)
+                {
+                    e.tick(t);
+                    e.click(x, y);
+                }
+            ms += hold;
+            if (hold)
+                e.tick(ms);
         }
         else
         {

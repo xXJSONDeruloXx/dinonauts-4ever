@@ -174,7 +174,7 @@ inline int run(Engine &e, int startPage)
     ShowWindow(w, SW_SHOW);
     auto start = GetTickCount64();
     int previous = -1;
-    int repeatAt = -1, repeatX = 0;
+    int repeatAt = -1, repeatX = 0, repeatY = 0;
     while (true)
     {
         MSG msg{};
@@ -190,11 +190,12 @@ inline int run(Engine &e, int startPage)
                 {
                     x = (x - v.left) * 640 / (v.right - v.left);
                     y = (y - v.top) * 480 / (v.bottom - v.top);
-                    if (e.activity.name == "crane" && x >= 110 && x < 276 && y >= 360 && y < 420)
+                    if (int delay = e.activity.repeatDelay(x, y))
                     {
                         SetCapture(w);
                         repeatX = x;
-                        repeatAt = e.now + 460;
+                        repeatY = y;
+                        repeatAt = e.now + delay;
                     }
                     session.send(e, x, y);
                 }
@@ -265,12 +266,13 @@ inline int run(Engine &e, int startPage)
             DispatchMessageW(&msg);
         }
         e.tick(int(GetTickCount64() - start));
-        if (GetCapture() != w || e.activity.name != "crane")
+        int repeatDelay = e.activity.repeatDelay(repeatX, repeatY);
+        if (GetCapture() != w || !repeatDelay)
             repeatAt = -1;
         if (repeatAt >= 0 && e.now >= repeatAt)
         {
-            session.send(e, repeatX, 409);
-            repeatAt = e.now + 460;
+            session.send(e, repeatX, repeatY);
+            repeatAt += repeatDelay;
         }
         POINT point{};
         int mx = -1, my = -1;
