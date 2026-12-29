@@ -38,7 +38,11 @@ struct Activity
     size_t nextNote = 0;
     std::map<int, Sample> tones;
     std::vector<int> slides;
-    int slideshow = -1, slideSpeed = 3, track = 0;
+    int slideshow = -1, slideSpeed = 0, track = 5;
+    int slideDuration() const
+    {
+        return 6000 - slideSpeed * 1000;
+    }
     int clockRate = 1, dial = 0, face = 0;
     int minutes = 0, clockStart = 0, alarm = 0;
     int crane = 0, held = -1, blueprint = 0, explosion = -1000;
@@ -139,7 +143,8 @@ struct Activity
         auto in = [&](int a, int b, int w, int h) { return x >= a && x < a + w && y >= b && y < b + h; };
         if (slideshow >= 0)
         {
-            slideshow = -1;
+            if (in(565, 397, 75, 75))
+                slideshow = -1;
             return 0;
         }
         bool high = name == "music" || name == "pinball";
@@ -299,11 +304,15 @@ struct Activity
         }
         else if (name == "slides")
         {
-            if (y < 180 && slides.size() < 6)
+            if ((in(12, 27, 558, 62) || in(58, 109, 558, 62)) && slides.size() < 6)
             {
-                int n = (y < 95 ? 0 : 6) + std::clamp((x - (y < 95 ? 10 : 56)) / 93, 0, 5);
-                slides.push_back(n);
-                sound(d, play, "popup");
+                int u = x - (y < 95 ? 12 : 58);
+                int n = (y < 95 ? 0 : 6) + u / 93;
+                if (u % 93 < 85 && std::find(slides.begin(), slides.end(), n) == slides.end())
+                {
+                    slides.push_back(n);
+                    sound(d, play, "popup");
+                }
             }
             else if (in(75, 215, 556, 84))
             {
@@ -312,7 +321,7 @@ struct Activity
                     slides.erase(slides.begin() + i);
                 sound(d, play, "popdown");
             }
-            else if (in(119, 305, 336, 68))
+            else if (in(127, 314, 71, 51))
             {
                 track = (track + 1) % 6;
                 sound(d, play, "numchng");
@@ -322,9 +331,9 @@ struct Activity
                 slideshow = now;
                 sound(d, play, "clapper");
             }
-            else if (in(140, 416, 300, 64))
+            else if (in(151, 373, 283, 91))
             {
-                slideSpeed = std::clamp((x - 140) / 60, 0, 4);
+                slideSpeed = std::clamp(slideSpeed + (x < 292 ? -1 : 1), 0, 4);
                 sound(d, play, "up" + std::to_string(slideSpeed + 1));
             }
         }
@@ -490,7 +499,7 @@ struct Activity
             if (nextNote == notes.size())
                 replay = -1;
         }
-        if (slideshow >= 0 && (now - slideshow) >= int(slides.size()) * (6000 - slideSpeed * 1000))
+        if (slideshow >= 0 && (now - slideshow) >= int(slides.size()) * slideDuration())
             slideshow = -1;
         while (firing && last + 5 <= now)
         {

@@ -187,16 +187,18 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
         };
         if (slideshow >= 0 && !slides.empty())
         {
-            photo(slides[((now - slideshow) / (6000 - slideSpeed * 1000)) % slides.size()], 0, 0, 640, 480);
+            photo(slides[((now - slideshow) / slideDuration()) % slides.size()], 0, 0, 640, 480);
+            sprite("slides1c", 565, 400);
             return;
         }
         for (int i = 0; i < 12; ++i)
-            photo(i, (i < 6 ? 12 : 58) + (i % 6) * 93, i < 6 ? 27 : 109, 85, 62);
+            if (std::find(slides.begin(), slides.end(), i) == slides.end())
+                photo(i, (i < 6 ? 12 : 58) + (i % 6) * 93, i < 6 ? 27 : 109, 85, 62);
         for (int i = 0; i < int(slides.size()); ++i)
             photo(slides[i], 79 + i * 93, 231, 82, 60);
         sprite("slides1a", 127, 314);
         sprite("slides1b", 468, 359);
-        sprite("slides2", 151, 373, 4 - slideSpeed);
+        sprite("slides2", 151, 373, slideSpeed);
         sprite("slides3", 200, 331, track);
     }
     else if (name == "crane")

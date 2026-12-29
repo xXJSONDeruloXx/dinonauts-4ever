@@ -231,6 +231,9 @@ try
     fine.tick(disc, {}, e.now);
     check(fine.score == a.score && fine.last == a.last && fine.px == a.px, "pinball simulation cadence");
     enter("slides");
+    tap(44, 50);
+    tap(44, 50);
+    check(a.slides.size() == 1 && a.slideDuration() == 6000 && a.track == 5, "filmstrip selection");
     for (int i = 0; i < 6; ++i)
         tap(44 + i * 93, 50);
     check(a.slides.size() == 6, "slide selection");
@@ -242,15 +245,22 @@ try
         songs.insert(e.music);
         advance(40000);
         check(e.music.empty(), "soundtrack stop");
-        tap(255, 340);
+        tap(155, 340);
     }
     check(songs.size() == 6, "slide music selection");
     tap(500, 390);
     check(a.slideshow >= 0, "slide playback");
     advance(4000);
     tap(320, 240);
+    check(a.slideshow >= 0, "background click during playback");
+    tap(598, 428);
+    check(e.music.empty(), "stop button");
     tap(90, 247);
     check(a.slides.size() == 5 && a.slideshow < 0, "slide removal");
+    tap(44, 50);
+    check(a.slides.back() == 0 && a.slides.front() == 1, "move a slide to the end");
+    tap(379, 432);
+    check(a.slideDuration() == 5000, "slideshow speed");
     std::cout << "8 activity input checks passed, " << count << " audio events\n";
     return 0;
 }
