@@ -233,15 +233,22 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
         sprite("turvy5c", 280, 210, dir == 3);
         sprite("turvy5d", 306, 240, dir == 2);
         const char *paths[2][4] = {{"bkbg", "fclc", "aeai", "jdhd"}, {"blbg", "fdid", "aeaj", "kchc"}};
-        int x[][4] = {{46, 454, 213, 30}, {46, 441, 166, 37}};
-        int y[][4] = {{45, 62, 348, 122}, {46, 56, 327, 91}};
-        int from = turn ? previousDir : dir;
+        int from = turn >= 0 ? previousDir : dir;
         std::string id = animal ? "turvy4" : "turvy3";
+        // All 12 directed transitions start at a wall. Recover each wall's
+        // anchor from the end of the fall from the ceiling to that wall.
+        int x = animal ? 58 : 47, y = animal ? 29 : 26;
+        if (from != 0)
+        {
+            auto &landing = d.image(id + paths[animal][0][from] + ".mbm").frames.back();
+            x -= landing.x;
+            y -= landing.y;
+        }
         id += paths[animal][from][dir];
         auto &image = d.image(id + ".mbm");
-        int frame = dir == from ? 0 : std::min(int(image.frames.size()) - 1, (now - turn) / 60);
+        int frame = dir == from ? 0 : std::min(int(image.frames.size()) - 1, (now - turn) / 75);
         auto &f = image.frames[frame];
-        sprite(id, x[animal][from] - f.x, y[animal][from] - f.y, frame);
+        sprite(id, x - f.x, y - f.y, frame);
     }
     else if (name == "pinball")
     {

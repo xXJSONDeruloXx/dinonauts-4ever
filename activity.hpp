@@ -15,7 +15,7 @@ struct Activity
     std::mt19937 rng{1995};
     int grid = 2, choice = 0, selected = -1, hint = 0, solved = -1;
     std::array<int, 16> tiles{};
-    int animal = 0, side = 0, level = 0, dir = 0, previousDir = 0, turn = 0;
+    int animal = 0, side = 0, level = 0, dir = 0, previousDir = 0, turn = -1;
     int scaleSound = -10000, scalePress = -10000;
     int repeatDelay(int x, int y) const
     {
@@ -201,17 +201,20 @@ struct Activity
         }
         else if (name == "turvy")
         {
-            if (in(200, 250, 225, 70))
+            if (in(216, 247, 62, 66) || in(357, 247, 65, 66))
             {
                 animal = x > 320;
-                turn = 0;
+                turn = -1;
                 previousDir = dir;
             }
-            if (in(272, 173, 98, 99))
+            else if (in(280, 210, 27, 29) || in(335, 209, 27, 29) || in(306, 183, 29, 27) || in(306, 240, 29, 27))
             {
+                int next = x < 306 ? 3 : x >= 335 ? 1 : y < 222 ? 0 : 2;
+                if (next == dir)
+                    return 0;
                 previousDir = dir;
                 turn = now;
-                dir = std::abs(x - 320) > std::abs(y - 222) ? (x > 320 ? 1 : 3) : (y > 222 ? 2 : 0);
+                dir = next;
                 sound(d, play, dir % 2 ? "left_rt" : dir ? "falldown" : "fallup");
             }
         }

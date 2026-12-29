@@ -165,10 +165,10 @@ try
         tap(pet, 266);
         for (int i : {1, 2, 3, 0, 2, 1, 3, 2, 0, 3, 1, 0})
         {
-            int x[] = {320, 348, 320, 294}, y[] = {191, 222, 245, 222};
+            int x[] = {320, 348, 320, 294}, y[] = {191, 222, 253, 222};
             tap(x[i], y[i]);
-            check(a.dir == i, "gravity direction");
-            advance(1600);
+            check(a.dir == i && a.animal == (pet == 375), "gravity direction and character");
+            advance(1900);
         }
     }
     enter("pinball");
