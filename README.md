@@ -1,5 +1,18 @@
 # JeepHost
 
+## Native archive library
+
+The C++20 reader runs independently of the Windows launcher. Build with a 64-bit compiler on Windows or Linux.
+
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build
+    ctest --test-dir build --output-on-failure
+    build/jeep-inspect path/to/disc.iso
+
+Pass a single BAG or a 2048-byte-sector ISO 9660 image up to 1 GiB. The inspector validates archive tables and emits JSON totals without writing any assets. Only root-level BAG files are scanned. Multi-extent and interleaved records are unsupported. Entry spans borrow the original input buffer. Keep that buffer alive while using them. Structural validation does not check payload integrity or execute scripts.
+
+## Original-engine reference
+
 Windows x64 launcher and private-desktop regression runner for an original Win16 JEEP installation. The original engine runs under [WineVDM 0.9.0](https://github.com/otya128/winevdm/releases/tag/v0.9.0). This repository contains no game files, WineVDM binaries, or game logic.
 
 ## Setup
