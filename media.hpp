@@ -17,7 +17,8 @@ inline int nearestInk(const Palette &palette, uint32_t color)
         int error = 0;
         for (int shift : {0, 8, 16})
         {
-            int diff = int((color >> shift) & 255) - int((palette[m] >> shift) & 255);
+            // JEEP matches colors at VGA DAC precision before displaying the full RGB ink.
+            int diff = int((color >> (shift + 2)) & 63) - int((palette[m] >> (shift + 2)) & 63);
             error += diff * diff;
         }
         if (error < best)

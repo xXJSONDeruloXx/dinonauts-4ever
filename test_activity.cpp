@@ -262,6 +262,13 @@ try
     fine.tick(disc, {}, e.now);
     check(fine.score == a.score && fine.last == a.last && fine.px == a.px, "pinball simulation cadence");
     enter("slides");
+    check(nearestInk(e.palette, 0x737373) == 9, "six-bit thumbnail color match");
+    tap(94, 50);
+    tap(60, 150);
+    check(a.slides.empty(), "filmstrip gutter");
+    tap(62, 109);
+    check(a.slides == std::vector<int>{6}, "second row of filmstrip");
+    tap(100, 252);
     tap(44, 50);
     tap(44, 50);
     check(a.slides.size() == 1 && a.slideDuration() == 6000 && a.track == 5, "filmstrip selection");

@@ -188,25 +188,27 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
     }
     else if (name == "slides")
     {
-        auto photo = [&](int n, int x, int y, int w, int h) {
+        auto photo = [&](int n, int x, int y, bool full = false) {
             std::string id = std::string("ss") + (n < 9 ? "0" : "") + std::to_string(n + 1) + ".lbm";
             auto &img = d.image(id);
             auto &f = img.frames[0];
+            int w = full ? 640 : 80, h = full ? 480 : 60;
+            auto colors = full ? img.pal : remap(img);
             for (int j = 0; j < h; ++j)
                 for (int i = 0; i < w; ++i)
-                    dot(x + i, y + j, img.pal[f.pixels[j * f.h / h * f.w + i * f.w / w]]);
+                    dot(x + i, y + j, colors[f.pixels[j * f.h / h * f.w + i * f.w / w]]);
         };
         if (slideshow >= 0 && !slides.empty())
         {
-            photo(slides[((now - slideshow) / slideDuration()) % slides.size()], 0, 0, 640, 480);
+            photo(slides[((now - slideshow) / slideDuration()) % slides.size()], 0, 0, true);
             sprite("slides1c", 565, 400);
             return;
         }
         for (int i = 0; i < 12; ++i)
             if (std::find(slides.begin(), slides.end(), i) == slides.end())
-                photo(i, (i < 6 ? 12 : 58) + (i % 6) * 93, i < 6 ? 27 : 109, 85, 62);
+                photo(i, (i < 6 ? 13 : 62) + (i % 6) * 93, i < 6 ? 28 : 109);
         for (int i = 0; i < int(slides.size()); ++i)
-            photo(slides[i], 79 + i * 93, 231, 82, 60);
+            photo(slides[i], 80 + i * 93, 231);
         sprite("slides1a", 127, 314);
         sprite("slides1b", 468, 359);
         sprite("slides2", 151, 373, slideSpeed);
@@ -243,7 +245,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
         sprite("crane5a", 120, 365, joystick);
         sprite("crane3c", 155, 420, held < 0);
         sprite("crane9", 574, 344);
-        sprite("crane13", 368, 367, blueprint);
+        sprite("crane13", 372, 359, blueprint);
     }
     else if (name == "turvy")
     {

@@ -315,11 +315,11 @@ struct Activity
         }
         else if (name == "slides")
         {
-            if ((in(12, 27, 558, 62) || in(58, 109, 558, 62)) && slides.size() < 6)
+            if ((in(13, 28, 545, 60) || in(62, 109, 545, 60)) && slides.size() < 6)
             {
-                int u = x - (y < 95 ? 12 : 58);
+                int u = x - (y < 95 ? 13 : 62);
                 int n = (y < 95 ? 0 : 6) + u / 93;
-                if (u % 93 < 85 && std::find(slides.begin(), slides.end(), n) == slides.end())
+                if (u % 93 < 80 && std::find(slides.begin(), slides.end(), n) == slides.end())
                 {
                     slides.push_back(n);
                     sound(d, play, "popup");
