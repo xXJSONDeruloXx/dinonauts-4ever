@@ -43,7 +43,7 @@ The player keeps the 4:3 aspect ratio and uses Windows audio for the disc's voic
 
 ## What works
 
-The automated journey starts at boot and uses 110 timed clicks to visit the seven planets, repair the machine, reach the final destination, roll credits and return to the map. The extended route uses 186 clicks. It also plays the optional introduction, launches all eight activities from the control room, tries alternate stadium choices, tests the six Chronos videos and opens the zoo map.
+The automated journey starts at boot and uses 109 timed clicks to visit the seven planets, repair the machine, reach the final destination, roll credits and return to the map. The extended route uses 185 clicks. It also plays the optional introduction, launches all eight activities from the control room, tries alternate stadium choices, tests the six Chronos videos and opens the zoo map.
 
 The extended run enters **148 of 149 master entries** through gameplay, including brief redirects. The exception is slot 69, a duplicate map redirect bypassed by the two neighboring scripts. The test renders 131 distinct entries at its sampling points. Both routes reload a saved input replay and check the final frame and script flags. The tests use accelerated game time with long waits between clicks. They do not prove every interaction works in real time.
 
