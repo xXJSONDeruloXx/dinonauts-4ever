@@ -201,24 +201,33 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
     }
     else if (name == "crane")
     {
-        int x = 20 + crane * 40;
+        int x = craneX;
         int lift = 0;
         for (auto &column : stacks)
             lift = std::max(lift, 40 * int(column.size()) - 160);
         sprite("crane1", x - 17, -lift);
-        sprite("crane4b", x - 14, 103 - lift, held < 0);
+        sprite("crane4b", x - 14, 103 - lift, held < 0 ? 1 : 0);
         if (held > 0)
-            sprite("crane2" + std::string(1, char('a' + held)), x, 136 - lift, 1);
+            sprite("crane2" + std::string(1, char('a' + held)), x,
+                   136 - lift + std::max(0, 128 - (now - pickupTime) / 3), 1);
         for (int i = 0; i < 6; ++i)
             sprite("crane12" + std::string(1, char('a' + i)), 20 + 40 * i, 264);
         for (int i = 0; i < 6; ++i)
             sprite("crane2" + std::string(1, char('a' + supply[i])), 20 + 40 * i, 264, 1);
         for (int i = 0; i < int(stacks.size()); ++i)
             for (int j = 0; j < int(stacks[i].size()); ++j)
-                sprite("crane2" + std::string(1, char('a' + stacks[i][j])), 260 + 40 * i, 304 - 40 * j, 1);
+            {
+                int y = 304 - 40 * j;
+                if (dropColumn == i && j + 1 == int(stacks[i].size()))
+                {
+                    int elapsed = std::clamp(now - dropTime, 0, 600);
+                    y = std::min(y, 136 - lift + elapsed * elapsed / 1000);
+                }
+                sprite("crane2" + std::string(1, char('a' + stacks[i][j])), columnX(6 + i), y, 1);
+            }
         if (now >= explosion && now - explosion < 600)
             sprite("crane8", 310, 175, (now - explosion) / 100);
-        sprite("crane5a", 120, 365, 1);
+        sprite("crane5a", 120, 365, joystick);
         sprite("crane3c", 155, 420, held < 0);
         sprite("crane9", 574, 344);
         sprite("crane13", 368, 367, blueprint);

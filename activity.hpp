@@ -20,7 +20,7 @@ struct Activity
     int repeatDelay(int x, int y) const
     {
         if (name == "crane" && x >= 110 && x < 276 && y >= 360 && y < 420)
-            return 460;
+            return 55;
         if (name == "scaler" && y >= 280 && y < 332 && ((x >= 238 && x < 287) || (x >= 340 && x < 397)))
             return 110;
         return 0;
@@ -42,6 +42,20 @@ struct Activity
     int clockRate = 1, dial = 0, face = 0;
     int minutes = 0, clockStart = 0, alarm = 0;
     int crane = 0, held = -1, blueprint = 0, explosion = -1000;
+    int craneX = 20, craneMotion = -1000, joystick = 1;
+    int dropColumn = -1, dropTime = -1000, pickupTime = -1000;
+    static int columnX(int column)
+    {
+        return column < 6 ? 20 + column * 40 : 280 + (column - 6) * 40;
+    }
+    static int nearestColumn(int x)
+    {
+        int result = 0;
+        for (int i = 1; i < 15; ++i)
+            if (std::abs(x - columnX(i)) < std::abs(x - columnX(result)))
+                result = i;
+        return result;
+    }
     static constexpr int supply[] = {6, 3, 1, 5, 2, 4};
     std::array<std::vector<int>, 9> stacks;
     double px = 0, py = 0, vx = 0, vy = 0;
@@ -361,6 +375,7 @@ struct Activity
             {
                 stacks = {};
                 explosion = now;
+                dropColumn = -1;
                 held = -1;
                 sound(d, play, "explode");
             }
@@ -371,21 +386,30 @@ struct Activity
             }
             else if (in(110, 360, 166, 60))
             {
-                crane = std::clamp(crane + (x < 193 ? -1 : 1), 0, 14);
-                sound(d, play, "cranert");
+                joystick = x < 193 ? 0 : 2;
+                craneX = std::clamp(craneX + (joystick - 1) * 4, 20, columnX(14));
+                crane = nearestColumn(craneX);
+                if (now - craneMotion > 100)
+                    sound(d, play, "cranert");
+                craneMotion = now;
             }
             else if (in(150, 417, 92, 57) || y < 345)
             {
                 if (y < 345)
-                    crane = std::clamp((x - 20) / 40, 0, 14);
+                    crane = nearestColumn(x - 20);
+                craneX = columnX(crane);
+                joystick = 1;
                 if (crane < 6)
                 {
                     held = held < 0 ? supply[crane] : -1;
+                    pickupTime = now;
                     sound(d, play, "popup");
                 }
                 else if (auto &column = stacks[crane - 6]; held >= 0 && column.size() < 7)
                 {
                     column.push_back(held);
+                    dropColumn = crane - 6;
+                    dropTime = now;
                     held = -1;
                     sound(d, play, "thump");
                 }
@@ -393,6 +417,8 @@ struct Activity
                 {
                     held = column.back();
                     column.pop_back();
+                    dropColumn = -1;
+                    pickupTime = now;
                     sound(d, play, "popup");
                 }
             }
@@ -448,6 +474,11 @@ struct Activity
     }
     void tick(Disc &d, const Play &play, int now)
     {
+        if (joystick != 1 && now - craneMotion > 100)
+        {
+            craneX = columnX(crane);
+            joystick = 1;
+        }
         if (replay >= 0)
         {
             auto &notes = bookPlayback ? song : recordingData;

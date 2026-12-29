@@ -106,6 +106,18 @@ try
     }
     tap(603, 371);
     check(a.stacks[1].empty() && a.stacks[3].empty(), "crane demolition");
+    enter("crane");
+    tap(190, 440);
+    advance(500);
+    for (int i = 0; i < 65; ++i)
+    {
+        e.click(250, 406);
+        e.tick(e.now + 55);
+    }
+    check(a.craneX == 280 && a.crane == 6 && a.held == 6, "crane travel");
+    advance(150);
+    tap(180, 440);
+    check(a.stacks.front().size() == 1 && a.joystick == 1, "crane release");
     enter("scaler");
     for (int i = 0; i < 4; i++)
     {
