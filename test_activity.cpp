@@ -297,6 +297,14 @@ try
     flipped.tick(disc, {}, e.now + 200);
     advance(200);
     check(a.py == flipped.py && a.vy == flipped.vy, "flipper cannot redirect a distant ball");
+    int contact = flipped.launchTime + 11850;
+    flipped.tick(disc, {}, contact);
+    check(int(flipped.px) == 354 && int(flipped.py) == 395, "approach to flipper");
+    flipped.click(disc, {}, 418, 375, contact);
+    flipped.tick(disc, {}, contact + 110);
+    check(int(flipped.px) == 369 && int(flipped.py) == 251 && flipped.score == 4930, "flipper to rail");
+    flipped.tick(disc, {}, contact + 770);
+    check(int(flipped.px) == 248 && int(flipped.py) == 43 && flipped.score == 4935, "flipper to ceiling");
     // Captured Windows 3.1 ball centers with the title-bar offset removed.
     // The guest and host clocks differ by less than two simulation ticks.
     for (auto [ms, x, y, points] : std::array<std::array<int, 4>, 16>{{{462, 464, 425, 0},
@@ -333,6 +341,30 @@ try
         fine.tick(disc, {}, ms);
     fine.tick(disc, {}, e.now);
     check(fine.score == a.score && fine.last == a.last && fine.px == a.px, "pinball simulation cadence");
+    int expectedShots = 4;
+    for (int total : {17765, 23265, 42850, 59165})
+    {
+        advance(1500);
+        tap(550, 438);
+        check(a.firing && a.shots == --expectedShots, "next pinball launch");
+        advance(50000);
+        check(a.score == total && !a.firing, "pinball cumulative score");
+    }
+    tap(550, 438);
+    check(a.score == 0 && a.shots == 4 && a.launching, "new pinball round");
+    enter("pinball");
+    tap(270, 350);
+    check(a.object == 0, "select bumper");
+    tap(220, 300);
+    check(a.object == -1 && a.bumpers[0].x == 196 && a.bumpers[0].y == 273, "retain bumper pickup offset");
+    tap(550, 438);
+    advance(2000);
+    tap(220, 300);
+    double pausedX = a.px, pausedY = a.py;
+    advance(500);
+    check(a.object == 0 && pausedX == a.px && pausedY == a.py, "moving bumper pauses simulation");
+    tap(270, 350);
+    check(a.object == -1 && (pausedX != a.px || pausedY != a.py), "dropping bumper resumes simulation");
     enter("slides");
     check(nearestInk(e.palette, 0x737373) == 9, "six-bit thumbnail color match");
     tap(94, 50);

@@ -844,7 +844,7 @@ struct Engine
         for (size_t i = 0; i < canvas.size(); ++i)
             rgb[i] = pal[canvas[i]];
         if (!activity.name.empty())
-            activity.draw(*disc, rgb, now, pal);
+            activity.draw(*disc, rgb, now, pal, mouseX, mouseY);
     }
 };
 } // namespace jeep

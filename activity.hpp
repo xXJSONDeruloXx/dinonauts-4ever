@@ -79,6 +79,9 @@ struct Activity
     }
     double px = 0, py = 0, vx = 0, vy = 0;
     int shots = 5, score = 0, object = -1;
+    int grabX = 0, grabY = 0;
+    int drainTime = -10000, drainX = 0;
+    double drainVelocity = 0;
     bool firing = false, launching = false;
     int launchTime = -2000, flipTime = -2000;
     struct Bumper
@@ -166,6 +169,15 @@ struct Activity
     int click(Disc &d, const Play &play, int x, int y, int now)
     {
         auto in = [&](int a, int b, int w, int h) { return x >= a && x < a + w && y >= b && y < b + h; };
+        if (name == "pinball" && object >= 0)
+        {
+            auto &b = bumpers[object];
+            auto &f = d.image("bumpr" + b.id + ".mbm").frames.front();
+            b.x = std::clamp(x - grabX, 0, 640 - f.w);
+            b.y = std::clamp(y - grabY, 0, 480 - f.h);
+            object = -1;
+            return 0;
+        }
         if (slideshow >= 0)
         {
             if (in(565, 397, 75, 75))
@@ -470,15 +482,17 @@ struct Activity
         }
         else if (name == "pinball")
         {
-            if (in(485, 415, 155, 60) && !firing)
+            if (in(485, 415, 155, 60) && !firing && now - drainTime >= 165)
             {
                 if (shots == 0)
                 {
                     score = 0;
                     shots = 5;
+                    drainTime = -10000;
                 }
                 shots--;
                 firing = launching = true;
+                skipContacts = false;
                 gateOpen = true;
                 previousHit = -1;
                 launchTime = now;
@@ -489,32 +503,31 @@ struct Activity
                 last = now + loaderDelay;
                 sound(d, play, "loader");
             }
-            else if (!firing)
+            else
             {
-                if (object >= 0)
+                for (int i = 0; i < int(bumpers.size()); i++)
                 {
-                    auto &b = bumpers[object];
+                    auto &b = bumpers[i];
                     auto &f = d.image("bumpr" + b.id + ".mbm").frames.front();
-                    b.x = std::clamp(x - f.w / 2, 0, 640 - f.w);
-                    b.y = std::clamp(y - f.h / 2, 0, 418 - f.h);
-                    object = -1;
-                }
-                else
-                    for (int i = 0; i < int(bumpers.size()); i++)
+                    if (in(b.x, b.y, f.w, f.h) && f.pixels[(y - b.y) * f.w + x - b.x] != f.mask)
                     {
-                        auto &b = bumpers[i];
-                        auto &f = d.image("bumpr" + b.id + ".mbm").frames.front();
-                        if (in(b.x, b.y, f.w, f.h))
-                        {
-                            object = i;
-                            break;
-                        }
+                        object = i;
+                        grabX = x - b.x;
+                        grabY = y - b.y;
+                        return 0;
                     }
-            }
-            else if (now - flipTime >= 250)
-            {
-                flipTime = now;
-                sound(d, play, "flipper");
+                }
+                if (in(338, 345, 106, 90) && now - flipTime >= 250)
+                {
+                    flipTime = now;
+                    sound(d, play, "flipper");
+                    if (firing && px >= 338 && px < 444 && py >= 345 && py < 435)
+                    {
+                        py = 345;
+                        vx -= 4;
+                        vy = -40;
+                    }
+                }
             }
         }
         return 0;
@@ -552,6 +565,8 @@ struct Activity
                 launching = false;
                 continue;
             }
+            if (object >= 0)
+                continue;
             if (!d.pinTable)
                 d.pinTable.emplace(d.files.at("winjeep.exe"));
             pinStep(d, play);
@@ -560,6 +575,7 @@ struct Activity
     static constexpr int loaderDelay = 245;
     int previousHit = -1;
     bool gateOpen = false;
+    bool skipContacts = false;
     uint32_t jetSeed = 1;
     double jitter()
     {
@@ -570,19 +586,14 @@ struct Activity
     }
     void pinStep(Disc &d, const Play &play)
     {
+        double oldX = px, oldY = py;
         vy += .9;
-        if (last - flipTime < 150 && last >= flipTime && px > 340 && px < 433 && py > 342 && py < 430)
-        {
-            vx = -10;
-            vy = -20;
-            previousHit = 18;
-        }
         for (int depth = 0; depth < 4; ++depth)
         {
             double first = 2;
             int hit = -1, edge = 0;
             double tx = 0, ty = 0;
-            for (int i = 0; i < 24; ++i)
+            for (int i = 0; !skipContacts && i < 24; ++i)
             {
                 if (i == previousHit || (i == 22 && gateOpen))
                     continue;
@@ -609,14 +620,25 @@ struct Activity
                         continue;
                     double ax = x + a.x - px, ay = y + a.y - py;
                     double t = (ax * dy - ay * dx) / denom;
-                    double u = (ax * vy - ay * vx) / denom;
+                    if (std::max(int(px), int(px + vx)) < x + std::min(a.x, b.x) ||
+                        std::min(int(px), int(px + vx)) > x + std::max(a.x, b.x) ||
+                        std::max(int(py), int(py + vy)) < y + std::min(a.y, b.y) ||
+                        std::min(int(py), int(py + vy)) > y + std::max(a.y, b.y))
+                        continue;
+                    if (py > 435 && (i == 16 || i == 17))
+                        continue;
+                    auto sweepSide = [&](PinTable::Point p) {
+                        return double(int(px + vx) - int(px)) * (y + p.y - int(py)) -
+                               double(int(py + vy) - int(py)) * (x + p.x - int(px));
+                    };
                     auto side = [&](double x0, double y0) {
                         return dx * (int(y0) - y - a.y) - dy * (int(x0) - x - a.x);
                     };
                     // The broad phase uses truncated pixel coordinates. The
                     // intersection itself uses the continuous path, so an
                     // endpoint touching a rail can give a small negative t.
-                    if (side(px, py) * side(px + vx, py + vy) <= 0 && std::abs(t) < std::abs(first) && u >= 0 && u <= 1)
+                    if (side(px, py) * side(px + vx, py + vy) <= 0 && std::abs(t) < std::abs(first) &&
+                        sweepSide(a) * sweepSide(b) <= 0)
                     {
                         first = t;
                         hit = i;
@@ -655,6 +677,8 @@ struct Activity
             }
             previousHit = hit;
         }
+        // Escape a contact that leaves the ball almost stationary on a rail.
+        skipContacts = std::abs(px - oldX) < 2 && std::abs(py - oldY) < 2;
         if (py < 100)
             gateOpen = false;
         if (px <= 168)
@@ -676,9 +700,12 @@ struct Activity
         if (py >= 455)
         {
             py = 455;
+            drainTime = last;
+            drainX = int(px);
+            drainVelocity = std::min(-1., vx);
             firing = false;
         }
     }
-    void draw(Disc &d, std::vector<uint32_t> &rgb, int now, const Palette &palette);
+    void draw(Disc &d, std::vector<uint32_t> &rgb, int now, const Palette &palette, int mouseX, int mouseY);
 };
 } // namespace jeep

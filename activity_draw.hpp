@@ -2,7 +2,7 @@
 #include "activity.hpp"
 namespace jeep
 {
-inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const Palette &palette)
+inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const Palette &palette, int mouseX, int mouseY)
 {
     auto remap = [&](const Image &img) {
         Palette colors = img.pal;
@@ -298,18 +298,33 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
         for (int i = 0; i < int(bumpers.size()); ++i)
         {
             auto &b = bumpers[i];
-            sprite("bumpr" + b.id, b.x, b.y, object == i || b.flash > now);
+            if (object == i && mouseX >= 0 && mouseY >= 0)
+                sprite("bumpr" + b.id, mouseX - grabX, mouseY - grabY, 1);
+            else
+                sprite("bumpr" + b.id, b.x, b.y, object == i || b.flash > now);
         }
         sprite("bumpr3a", 338, 345, std::min(4, (now - flipTime) / 50));
         sprite("bumpr3b", 430, 127, launching ? 2 : 0);
-        sprite("bumpr3c", 307, 436, firing ? 0 : 4);
-        if (launching)
-            sprite("bumpr2e", 450, int(py) + 12, 1);
+        int drained = 5 - shots - int(firing);
+        int ticks = (now - drainTime) / 55;
+        sprite("bumpr3c", 307, 436, firing ? 0 : std::clamp(4 - ticks, 0, 4));
+        int loaderY = launching ? int(py) + 12 : 467;
+        if (firing && !launching)
+            loaderY = std::min(467, 152 + 10 * ((now - launchTime - loaderDelay) / 55 - 14));
+        sprite("bumpr2e", 450, loaderY, launching);
+        int shift = drained * 24 - (!firing && ticks < 3 ? 24 : 0);
         for (int i = 0; i < shots; ++i)
-            sprite("bumpr2f", 356 + i * 24, 443);
+            sprite("bumpr2f", 356 + i * 24 + shift, 443);
+        for (int i = 1; i <= drained; ++i)
+        {
+            int x = 150 + 24 * i;
+            if (i == drained)
+                x = std::max(x, int(drainX + drainVelocity * (ticks + 1)));
+            sprite("bumpr2f", x - 12, 443);
+        }
         if (firing)
             sprite("bumpr2f", int(px) - 12, int(py) - 12);
-        if (shots < 5 || score)
+        if (score)
             digits(24, 444, score, 9);
     }
 }

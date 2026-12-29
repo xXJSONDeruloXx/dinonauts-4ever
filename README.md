@@ -16,6 +16,7 @@ These pairs show the same scenes. Click either image to inspect its original 640
 | [![Scaler after 4.17 seconds of holding right](docs/dos-scaler.png)](docs/dos-scaler.png) | [![Native scaler after the same hold](docs/native-scaler.png)](docs/native-scaler.png) |
 | [![Gravity room after selecting the purple dinosaur and falling down](docs/dos-gravity.png)](docs/dos-gravity.png) | [![Native gravity room after the same selection and fall](docs/native-gravity.png)](docs/native-gravity.png) |
 | [![Pinball 3.384 seconds after launch](docs/dos-pinball.png)](docs/dos-pinball.png) | [![Native pinball at the same time, with 225 points](docs/native-pinball.png)](docs/native-pinball.png) |
+| [![DOSBox pinball after all five balls, 59,165 points](docs/dos-five.png)](docs/dos-five.png) | [![Native pinball after the same five launches, 59,165 points](docs/native-five.png)](docs/native-five.png) |
 | [![Crane arrow assembled with three blocks in DOSBox](docs/dos-crane.png)](docs/dos-crane.png) | [![Crane arrow assembled with the native joystick and magnet](docs/native-crane.png)](docs/native-crane.png) |
 
 The left column uses DOSBox SVN, the Windows 3.1 S3 640×480 true-color driver and original game. Capture used windowed surface output with no scaler and mouse locking disabled. The first five pairs come from continuous play. The four activities use isolated starts and muted output. The title bar is part of the guest display. Results may differ with other drivers or configurations.
@@ -114,7 +115,14 @@ Omit `--slot` for a normal boot. A nonzero slot substitutes the desired entry in
 
 For the full first pinball shot, run the same command with a fresh directory and `--seconds 45`. Leave the flipper alone. The original and native player both drained the first ball at about 30.2 seconds with **11,530 points**. Across two muted reference runs, 422 tracked ball centers matched native positions within 100 ms after accounting for the guest title bar. This checks one starting layout and one input sequence.
 
-The activity test checks exact ball centers and cumulative scores at 16 points with a 100 ms timing tolerance, then checks the drain, final score and independence from render cadence. The simulation uses 55 ms ticks, integer hit tests and fractional velocity. The table reader targets the tested 1995 Windows edition.
+The activity test checks exact ball centers and cumulative scores at 16 points with a 100 ms timing tolerance, then checks the drain, final score and independence from render cadence. It also tests a timed flipper hit and moving a bumper during play. The simulation uses 55 ms ticks, integer hit tests and fractional velocity. The table reader targets the tested 1995 Windows edition.
+
+For the complete five-ball comparison, use these arguments after the reference output directory. The native command replays the same launch schedule. The windowed DOSBox guest and native player have different mouse coordinates.
+
+    --slot 61 --seconds 193 --period 550 --click 9600,435,478,130 --click 42500,435,478,130 --click 66500,435,478,130 --click 79000,435,478,130 --click 127000,435,478,130
+    build/jeep-native disc.iso pinball.app 9600,550,438 42500,550,438 66500,550,438 79000,550,438 127000,550,438 180000:finished.ppm
+
+Both runs scored **11,530 → 17,765 → 23,265 → 42,850 → 59,165**. The regression test checks all five totals. Use a fresh session for this comparison because the jet bumpers use a sequence of pseudorandom impulses.
 
 ### WineVDM and custom reference commands
 
