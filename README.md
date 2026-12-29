@@ -1,6 +1,8 @@
-# Dinonauts 4ever · JEEP Native preview
+# Dinonauts 4ever · JEEP Native
 
-A work-in-progress C++20 runtime for the 1995 Windows edition of **Dinonauts: Adventures in Space**. Bring your own disc image. The native player reads the game's original scripts, artwork, animations, bitmap font and voices from the ISO. Pinball also reads the board geometry and scoring table from the data segment of the disc's WINJEEP.EXE. All gameplay runs in native code. The player never executes the Win16 program.
+A native C++20 runtime for the 1995 Windows edition of **Dinonauts: Adventures in Space**. Bring your own disc image. The native player reads the game's original scripts, artwork, animations, bitmap font and voices from the ISO. Pinball also reads the board geometry and scoring table from the data segment of the disc's WINJEEP.EXE. All gameplay runs in native code. The player never executes the Win16 program.
+
+**[Download for Windows x64](https://github.com/xXJSONDeruloXx/dinonauts-4ever/releases/latest/download/JeepNative-Windows-x64.zip)** · [Release notes](https://github.com/xXJSONDeruloXx/dinonauts-4ever/releases/latest)
 
 ## DOSBox and native captures
 
@@ -26,6 +28,10 @@ The left column uses DOSBox SVN, the Windows 3.1 S3 640×480 true-color driver a
 The right column comes straight from the native framebuffer. The renderer reads the background palette and applies the animation files' palette offsets. This recovers colors missing in the DOSBox title and flight captures. The screenshots document this particular comparison. They do not certify every color, transition or animation against period hardware.
 
 ## Try the Windows build
+
+Extract the ZIP. Drag your `DINONAUTS.iso` onto `Play.cmd`, or put the ISO beside it and double-click `Play.cmd`. The launcher starts muted. Press **F8** for sound.
+
+If you built the player from source, run it from the command line.
 
     build\jeep-native.exe "D:\path\to\DINONAUTS.iso"
 
