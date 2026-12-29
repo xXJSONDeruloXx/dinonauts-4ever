@@ -89,7 +89,12 @@ try
     {
         tap(112, 65 + (n - 2) * 90);
         check(a.grid == n, "puzzle dimension");
-        auto tile = [&](int i) { tap(170 + (2 * (i % n) + 1) * 304 / (2 * n), 8 + (2 * (i / n) + 1) * 300 / (2 * n)); };
+        int size = 300 / n;
+        check(e.rgb[80 * 640 + 170 + size] == 0 && e.rgb[80 * 640 + 169 + size] == 0, "tile borders");
+        tap(170 + size, 7 + size);
+        check(a.selected == n + 1, "tile boundary");
+        tap(170 + size, 7 + size);
+        auto tile = [&](int i) { tap(170 + (i % n) * size + size / 2, 7 + (i / n) * size + size / 2); };
         for (int i = 0; i < n * n; i++)
             if (a.tiles[i] != i)
             {
@@ -113,6 +118,16 @@ try
     tap(546, 250);
     advance(1000);
     check(count == before + 3, "key replay");
+    tap(538, 198);
+    tap(512, 93);
+    tap(100, 420);
+    tap(538, 198);
+    tap(310, 80);
+    int playback = e.now;
+    tap(546, 250);
+    advance(700);
+    check(a.instrument == 2 && a.noteVoice == 1 && a.noteTime == playback + a.recordingData.front().start,
+          "replay must use the recorded instrument and scheduled time");
     for (int i = 0; i < 19; i++)
     {
         tap(360, 230);

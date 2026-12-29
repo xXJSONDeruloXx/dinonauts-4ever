@@ -63,21 +63,27 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
         auto colors = remap(img);
         int k = solved < 0 ? 0 : ((now - solved) / 125) % img.frames.size();
         auto &f = img.frames.at(k);
+        int size = 300 / grid;
+        bool playing = grid > 1 && solved < 0 && hint <= now;
         for (int j = 0; j < 300; ++j)
-            for (int i = 0; i < 304; ++i)
+            for (int i = 0; i < (playing ? 300 : 304); ++i)
             {
-                int x = i * grid / 304, y = j * grid / 300, t = tiles[y * grid + x];
-                int u = std::clamp(i + (t % grid - x) * 304 / grid, 0, 303);
-                int v = std::clamp(j + (t / grid - y) * 300 / grid, 0, 299);
-                if (hint > now || solved >= 0)
+                int u = i, v = j;
+                if (playing)
                 {
-                    u = i;
-                    v = j;
+                    int t = tiles[j / size * grid + i / size];
+                    u = (t % grid) * size + i % size;
+                    v = (t / grid) * size + j % size;
+                    if (!i || !j || i % size == 0 || j % size == 0 || (i + 1) % size == 0 || (j + 1) % size == 0)
+                    {
+                        dot(170 + i, 7 + j, 0);
+                        continue;
+                    }
                 }
-                dot(170 + i, 8 + j, colors[f.pixels.at(v * f.w + u)]);
+                dot(170 + i, 7 + j, colors[f.pixels.at(v * f.w + u)]);
             }
-        if (selected >= 0)
-            box(170 + (selected % grid) * 304 / grid, 8 + (selected / grid) * 300 / grid, 304 / grid, 300 / grid);
+        if (playing && selected >= 0)
+            box(170 + (selected % grid) * size, 7 + (selected / grid) * size, size, size);
         sprite("puzzle2d", 93, 45);
         sprite("puzzle2b", 93, 135);
         sprite("puzzle2c", 93, 225);
@@ -103,7 +109,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
             int pose = (now - press < 240 ? 1 : 0) + (percent < 65 ? 3 : 0);
             sprite(id, x - w / 2, y - h, pose, w, h);
         };
-        figure("bcad"[animal], 104, animal == 3 ? 352 : 405, 110 - level);
+        figure("bcad"[animal], 110, animal == 3 ? 352 : 405, 110 - level);
         figure('e', 527, 400, 10 + level);
     }
     else if (name == "xxxclock")
@@ -164,23 +170,17 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
     }
     else if (name == "music")
     {
-        for (int i = 0; i < 3; ++i)
-        {
-            std::string id = std::array<std::string, 3>{"guitar", "drum", "trumpet"}[i];
-            if (instrument == i)
-                sprite(id, 60, 16, now - press < 300 ? 1 : 0);
-            else if ((instrument != 2 && i == 2) || (instrument == 2 && i == 0))
-                sprite(id, 278, 55, 0, 85, 50);
-            else
-                sprite(id, 417, 33, 0, 144, 132);
-        }
+        int pose = note >= 0 && now - noteTime < 330 ? 1 + (now - noteTime) / 110 : 0;
+        sprite("guitar", 60, 16, noteVoice == 0 ? pose : 0);
+        sprite("drum", 420, 30, noteVoice == 1 ? pose : 0);
+        sprite("trumpet", 280, 50, noteVoice == 2 ? pose : 0);
         sprite("music1a", 21, 181);
         sprite("music1b", 515, 180, recording);
         sprite("music1c", 527, 227, replay >= 0);
-        sprite("book2", 208, 113, book >= 0 ? 0 : 5);
+        sprite("book2", 207, 113, book >= 0 ? 0 : 5);
         if (book >= 0)
             sprite("book3", 212, 189, book + 1);
-        if (note >= 0 && now - press < 200)
+        if (note >= 0 && now - noteTime < 200)
         {
             constexpr int offset[] = {0, 21, 44, 65, 88, 132, 153, 176, 197, 220, 241, 264};
             sprite("music6", 24 + 308 * (note / 12) + offset[note % 12], 319);
@@ -218,7 +218,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
         int lift = 0;
         for (auto &column : stacks)
             lift = std::max(lift, 40 * int(column.size()) - 160);
-        sprite("crane1", x - 17, -lift);
+        sprite("crane1", x - 17, -3 - lift);
         sprite("crane4b", x - 14, 103 - lift, held < 0 ? 1 : 0);
         if (held > 0)
             sprite("crane2" + std::string(1, char('a' + held)), x,
@@ -247,7 +247,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
     }
     else if (name == "turvy")
     {
-        sprite("turvy1", 271, 174);
+        sprite("turvy1", 271, 175);
         sprite("turvy2a", 223, 257);
         sprite("turvy2b", 359, 252);
         sprite("turvy5a", 306, 183, dir == 0);

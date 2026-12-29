@@ -26,6 +26,7 @@ struct Activity
         return 0;
     }
     int instrument = 0, note = -1, book = -1;
+    int noteVoice = 0, noteTime = 0;
     bool recording = false;
     struct Note
     {
@@ -105,7 +106,7 @@ struct Activity
         if (name == "pinball")
             bumpers = {{"1a", 246, 323}, {"1b", 493, 142}, {"1c", 496, 222}, {"1d", 549, 103}, {"1f", 562, 256},
                        {"1g", 497, 303}, {"2d", 384, 194}, {"2d", 82, 264},  {"4a", 23, 181},  {"4b", 77, 121},
-                       {"4c", 160, 117}, {"4d", 22, 98},   {"5", 562, 178},  {"1h", 571, 316}};
+                       {"4c", 160, 117}, {"4d", 22, 98},   {"5", 562, 178},  {"1h", 571, 343}};
         if (name == "music")
             return "keyboard.lbm";
         return name + ".lbm";
@@ -118,7 +119,8 @@ struct Activity
     void keyDown(Disc &d, const Play &play, int tone, int voice, int time)
     {
         note = tone;
-        press = time;
+        noteVoice = voice;
+        noteTime = time;
         if (!play)
             return;
         auto &s = d.sound(std::array<std::string, 3>{"gt.voc", "dr.voc", "tr.voc"}[voice]);
@@ -179,9 +181,9 @@ struct Activity
                 hint = now + 2000;
                 sound(d, play, "hint");
             }
-            if (grid > 1 && in(170, 8, 304, 300) && solved < 0)
+            if (grid > 1 && in(170, 7, 300, 300) && solved < 0)
             {
-                int i = (x - 170) * grid / 304 + grid * ((y - 8) * grid / 300);
+                int i = (x - 170) * grid / 300 + grid * ((y - 7) * grid / 300);
                 if (selected < 0)
                 {
                     selected = i;
@@ -498,7 +500,7 @@ struct Activity
             while (nextNote < notes.size() && notes[nextNote].start <= now - replay)
             {
                 auto n = notes[nextNote++];
-                keyDown(d, play, n.tone, n.voice, now);
+                keyDown(d, play, n.tone, n.voice, replay + n.start);
             }
             if (nextNote == notes.size())
                 replay = -1;
