@@ -102,9 +102,21 @@ try
     std::string page = key(argv[2]);
     if (!e.labels.contains(page))
         throw std::runtime_error("unknown page");
+    int firstEvent = 3;
+    if (argc > 3 && std::string_view(argv[3]) == "--minute")
+    {
+        if (argc < 5)
+            throw std::runtime_error("missing starting minute");
+        std::string_view value(argv[4]);
+        auto end = value.data() + value.size();
+        auto result = std::from_chars(value.data(), end, e.localMinute);
+        if (result.ec != std::errc{} || result.ptr != end || e.localMinute < 0 || e.localMinute >= 1440)
+            throw std::runtime_error("starting minute must be in 0..1439");
+        firstEvent = 5;
+    }
     e.load(e.labels[page]);
     e.tick(0);
-    for (int i = 3; i < argc; ++i)
+    for (int i = firstEvent; i < argc; ++i)
     {
         int ms = 0, x = 0, y = 0, hold = 0;
         int posAfter = 0;

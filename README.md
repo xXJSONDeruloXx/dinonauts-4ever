@@ -60,9 +60,12 @@ These commands run without a virtual desktop or graphics driver. The audit enter
     build/test_activity disc.iso
     build/jeep-native disc.iso machine.sct 90000,55,36 92600@320,240:tool.ppm 93000,568,89 95500@320,240:part.ppm
     build/jeep-native disc.iso scaler.app 1000:before.ppm 1100,365,300,4200 5500:middle.ppm 6000,365,300,7000 13500:after.ppm
+    build/jeep-native disc.iso xxxclock.app --minute 1439 0,405,380 54:before.ppm 55:midnight.ppm 1000:after.ppm
     build/jeep-native disc.iso boot.sct 32000:title.ppm 34000,446,446 36500:menu.ppm 38000,446,350 43000:space.ppm 67000,595,447 70000:room.ppm 118000,595,447 122000:map.ppm
 
-Each argument after the starting page is an elapsed time in milliseconds followed by a colon and output path, or a comma and the two click coordinates. Add `@x,y` before the colon to capture the script cursor at that position. Events are processed in order. JSON lines on standard output report the zero-based page, sprite count, pending events and unresolved references.
+Use `--minute N` immediately after the page name to set the initial clock to N minutes after midnight (0–1439). Otherwise it starts at the host's local time. The example above checks the clock crossing midnight. In a muted DOSBox run the right arrow advanced 77 minutes in about 4.2 seconds. Both arrows now step one minute per 55 ms.
+
+Each event is an elapsed time in milliseconds followed by a colon and output path, or a comma and the two click coordinates. Add `@x,y` before the colon to capture the script cursor at that position. Events are processed in order. JSON lines on standard output report the zero-based page, sprite count, pending events and unresolved references.
 
 A fourth click field holds a control for the specified milliseconds. The scaler example holds right for 4.2 seconds and then another seven. Native snapshots and tests do not open an audio device.
 

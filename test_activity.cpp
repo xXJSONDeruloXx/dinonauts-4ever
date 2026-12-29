@@ -223,7 +223,7 @@ try
     check(a.clockMinutes(e.now) == start, "clock stop");
     tap(407, 378);
     advance(900);
-    check(a.clockMinutes(e.now) == (start + 60) % 1440, "fast clock");
+    check(a.clockMinutes(e.now) == (start + 18) % 1440, "fast clock");
     tap(225, 380);
     advance(900);
     check(a.clockMinutes(e.now) == start, "reverse clock");
@@ -242,15 +242,30 @@ try
         clock.load(saved.start);
         clock.tick(0);
         saved.send(clock, 405, 380);
+        clock.tick(54);
+        check(clock.activity.clockMinutes(clock.now) == 1439, "clock tick boundary");
+        clock.tick(55);
+        check(clock.activity.clockMinutes(clock.now) == 0, "clock midnight");
         clock.tick(1000);
         clock.render();
-        check(clock.activity.clockMinutes(clock.now) == 59, "midnight rollover");
+        check(clock.activity.clockMinutes(clock.now) == 17, "midnight rollover");
         std::stringstream data;
         saved.write(data, clock);
         Engine restored(disc);
         restored.localMinute = 123;
         saved.restore(data, restored);
         check(restored.localMinute == 1439 && restored.rgb == clock.rgb, "clock replay");
+    }
+    {
+        Engine sky(disc);
+        sky.localMinute = 480;
+        sky.load(sky.labels.at("xxxclock.app"));
+        sky.tick(0);
+        sky.render();
+        auto day = sky.rgb;
+        sky.activity.minutes = 1334;
+        sky.render();
+        check(day[100 * 640 + 4] != sky.rgb[100 * 640 + 4], "sunrise at left edge");
     }
     enter("turvy");
     check(a.previousDir == 2 && a.dir == 0 && a.turn == a.since, "opening fall from floor to ceiling");

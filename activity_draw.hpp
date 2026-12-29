@@ -115,20 +115,27 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
     else if (name == "xxxclock")
     {
         int m = clockMinutes(now);
-        sprite(m >= 360 && m < 1080 ? "clock6a" : "clock6b", 63, 8);
+        // The sun and moon trace the same ellipse, twelve hours apart.
+        // Truncate the displacement before applying the bitmap pivot.
+        std::string sky = m >= 360 && m < 1080 ? "clock6a" : "clock6b";
+        auto &pivot = d.image(sky + ".mbm").frames.front();
+        double orbit = ((m + 360) % 720 - 360) * 3.141592653589793 / 720;
+        sprite(sky, 319 + int(370 * std::sin(orbit)) - pivot.x, 216 - int(235 * std::cos(orbit)) - pivot.y);
         sprite("clock3a", 51, 94);
         sprite("clock3b", 468, 281);
         sprite("clock4a", 453, 119);
         sprite("clock4b", 90, 296);
-        sprite("clock7a", 201, 341, clockRate < 0);
-        sprite("clock7b", 382, 341, clockRate > 1);
+        sprite("clock7a", 201, 341);
+        sprite("clock7b", 382, 341);
         sprite("clock7c", 285, 430);
         sprite("clock7d", 390, 411);
         sprite("clock7e", 290, 358);
         sprite("clock7f", 339, 45, m >= 720);
         sprite("clock9a", 285, 410, alarm);
         sprite("clock9b", 190, 425, (dial + 3) % 4);
-        int hour = (m / 60 + 11) % 12 + 1;
+        int hour = m / 60;
+        if (hour > 12)
+            hour -= 12;
         sprite("bumpr6", 267, 45, hour / 10);
         sprite("bumpr6", 279, 45, hour % 10);
         sprite("bumpr6", 291, 45, 10);
@@ -136,8 +143,8 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
         sprite("bumpr6", 315, 45, m % 10);
         {
             auto fill = rgb[200 * 640 + 235];
-            constexpr uint32_t colors[] = {0xef6300, 0x57ff57, 0x478bfb, 0xc447ff};
-            for (int y = 92; y < 340; ++y)
+            constexpr uint32_t colors[] = {0xef6300, 0x56ff59, 0x3f8cf9, 0xc447ff};
+            for (int y = 92; y <= 340; ++y)
                 for (int x = 195; x < 444; ++x)
                     if (rgb[y * 640 + x] == fill)
                         dot(x, y, colors[face]);
@@ -164,7 +171,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
                             216 + (position > 15 && position <= 45 ? -1 : 1) * (j - f.y), colors[color]);
                 }
         };
-        hand("clock8", clockRate == 1 ? (now - clockStart) / 1000 % 60 : 0);
+        hand("clock8", !clockDirection && !clockStopped ? (now - clockStart) / 1000 % 60 : 0);
         hand("clock1", m / 12 % 60);
         hand("clock2", m % 60);
     }

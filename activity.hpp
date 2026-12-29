@@ -44,7 +44,8 @@ struct Activity
     {
         return 6000 - slideSpeed * 1000;
     }
-    int clockRate = 1, dial = 0, face = 0;
+    int clockDirection = 0, dial = 0, face = 0;
+    bool clockStopped = false;
     int minutes = 0, clockStart = 0, alarm = 0;
     int crane = 0, held = -1, blueprint = 0, explosion = -1000;
     int craneX = 20, craneMotion = -1000, joystick = 1;
@@ -158,8 +159,9 @@ struct Activity
     }
     int clockMinutes(int now) const
     {
-        auto elapsed = int64_t(now - clockStart) * clockRate;
-        return int(((minutes + elapsed / 60000) % 1440 + 1440) % 1440);
+        int elapsed = now - clockStart;
+        int delta = clockDirection ? clockDirection * (elapsed / 55) : clockStopped ? 0 : elapsed / 60000;
+        return ((minutes + delta) % 1440 + 1440) % 1440;
     }
     int click(Disc &d, const Play &play, int x, int y, int now)
     {
@@ -367,7 +369,8 @@ struct Activity
             if (in(201, 341, 58, 68) || in(382, 341, 58, 68))
             {
                 minutes = value;
-                clockRate = x < 300 ? -3600 : 3600;
+                clockDirection = x < 300 ? -1 : 1;
+                clockStopped = false;
                 clockStart = now;
                 sound(d, play, "ratchet");
             }
@@ -375,7 +378,8 @@ struct Activity
             {
                 minutes = value;
                 clockStart = now;
-                clockRate = 0;
+                clockDirection = 0;
+                clockStopped = true;
             }
             else if (in(190, 420, 80, 40))
             {
