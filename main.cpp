@@ -101,6 +101,8 @@ try
               (native || dos || fs::is_regular_file(profile / "JEEP.INI")),
           "missing executable or JEEP.INI");
     bool test = argc > 4;
+    if (test && native)
+        SetEnvironmentVariableW(L"JEEP_MUTE", L"1");
     int seconds = 0;
     struct Click
     {

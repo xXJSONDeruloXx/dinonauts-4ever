@@ -27,6 +27,7 @@ Click the original hotspots. Hold the crane arrows to move continuously. The pla
 | Key | Action |
 |---|---|
 | F5 / F9 | Save / load a native input replay in `%LOCALAPPDATA%\JeepNative\quick.save` |
+| F8 | Toggle all native audio, including MIDI. Set `JEEP_MUTE=1` before launching to start muted. |
 | Escape | Quit |
 | Home / M | Jump to the opening / map for development |
 | Left or Backspace / Right | Previous / next master entry |

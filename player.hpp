@@ -139,7 +139,11 @@ inline int run(Engine &e, int startPage)
     Session session{startPage};
     std::array<Channel, 8> audio;
     Sequencer sequencer;
+    wchar_t muteSetting[2]{};
+    bool muted = GetEnvironmentVariableW(L"JEEP_MUTE", muteSetting, 2) == 1 && muteSetting[0] == L'1';
     e.play = [&](const Sample &s) {
+        if (muted)
+            return;
         for (auto &c : audio)
             if (!c.handle || (c.hdr.dwFlags & WHDR_DONE))
             {
@@ -202,6 +206,14 @@ inline int run(Engine &e, int startPage)
             }
             if (msg.message == WM_KEYDOWN)
             {
+                if (msg.wParam == VK_F8 && !(msg.lParam & (1LL << 30)))
+                {
+                    muted = !muted;
+                    e.silence();
+                    sequencer.close();
+                    sequencer.current.clear();
+                    previous = -1;
+                }
                 if (msg.wParam == VK_ESCAPE)
                 {
                     DestroyWindow(w);
@@ -273,11 +285,12 @@ inline int run(Engine &e, int startPage)
             }
         }
         e.render(mx, my);
-        sequencer.update(e);
+        if (!muted)
+            sequencer.update(e);
         if (e.page != previous)
         {
             previous = e.page;
-            auto title = std::string("JEEP Native  |  ") + e.pages.at(previous);
+            auto title = std::string(muted ? "JEEP Native  |  Muted  |  " : "JEEP Native  |  ") + e.pages.at(previous);
             SetWindowTextA(w, title.c_str());
         }
         InvalidateRect(w, nullptr, FALSE);
