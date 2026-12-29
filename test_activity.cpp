@@ -108,7 +108,36 @@ try
     advance(61000);
     check(a.clockMinutes(e.now) == start, "clock stop");
     tap(407, 378);
-    check(a.clockMinutes(e.now) == (start + 5) % 1440, "clock adjust");
+    advance(900);
+    check(a.clockMinutes(e.now) == (start + 60) % 1440, "fast clock");
+    tap(225, 380);
+    advance(900);
+    check(a.clockMinutes(e.now) == start, "reverse clock");
+    tap(325, 384);
+    for (int i = 0; i < 3; ++i)
+    {
+        tap(201 + i * 24, 435);
+        auto pixel = e.rgb[200 * 640 + 235];
+        tap(425, 440);
+        check(a.dial == i + 1 && a.face == i + 1 && e.rgb[200 * 640 + 235] != pixel, "clock face");
+    }
+    {
+        Engine clock(disc);
+        clock.localMinute = 1439;
+        Session saved{e.labels.at("xxxclock.app")};
+        clock.load(saved.start);
+        clock.tick(0);
+        saved.send(clock, 405, 380);
+        clock.tick(1000);
+        clock.render();
+        check(clock.activity.clockMinutes(clock.now) == 59, "midnight rollover");
+        std::stringstream data;
+        saved.write(data, clock);
+        Engine restored(disc);
+        restored.localMinute = 123;
+        saved.restore(data, restored);
+        check(restored.localMinute == 1439 && restored.rgb == clock.rgb, "clock replay");
+    }
     enter("turvy");
     for (int pet : {237, 375})
     {

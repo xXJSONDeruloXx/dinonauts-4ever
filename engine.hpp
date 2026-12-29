@@ -142,6 +142,7 @@ struct Engine
     Palette palette{};
     int page = -1, now = 0, entered = 0, frameTime = 60;
     int playbackSpeed = 1;
+    int localMinute = 0;
     std::function<void(const Sample &)> play;
     std::function<void()> silence;
     std::function<void(int)> onEnter;
@@ -150,6 +151,9 @@ struct Engine
     Activity activity;
     explicit Engine(Disc &d) : disc(&d)
     {
+        auto t = std::time(nullptr);
+        if (auto tm = std::localtime(&t))
+            localMinute = tm->tm_hour * 60 + tm->tm_min;
         for (auto &w : lines(d.files.at("master.sct")))
         {
             auto p = w[0];
@@ -282,7 +286,7 @@ struct Engine
         activity = Activity{};
         if (pages[id].ends_with(".app"))
         {
-            bg = &disc->image(activity.enter(pages[id], now));
+            bg = &disc->image(activity.enter(pages[id], now, localMinute));
             palette = bg->pal;
             return;
         }

@@ -30,7 +30,7 @@ struct Activity
     std::map<int, Sample> tones;
     std::vector<int> slides;
     int slideshow = -1, slideSpeed = 3, track = 0;
-    bool stopped = false;
+    int clockRate = 1, dial = 0, face = 0;
     int minutes = 0, clockStart = 0, alarm = 0;
     int crane = 0, held = -1, blueprint = 0, explosion = -1000;
     static constexpr int supply[] = {6, 3, 1, 5, 2, 4};
@@ -54,7 +54,7 @@ struct Activity
         if (std::is_sorted(tiles.begin(), tiles.begin() + grid * grid))
             std::swap(tiles[0], tiles[1]);
     }
-    std::string enter(const std::string &app, int now)
+    std::string enter(const std::string &app, int now, int localMinute = 0)
     {
         name = app.substr(0, app.find('.'));
         since = last = press = clockStart = now;
@@ -65,9 +65,7 @@ struct Activity
         }
         if (name == "xxxclock")
         {
-            auto t = std::time(nullptr);
-            auto tm = *std::localtime(&t);
-            minutes = tm.tm_hour * 60 + tm.tm_min;
+            minutes = (localMinute + now / 60000) % 1440;
             return "clock1.lbm";
         }
         if (name == "crane")
@@ -110,7 +108,8 @@ struct Activity
     }
     int clockMinutes(int now) const
     {
-        return (minutes + (stopped ? 0 : (now - clockStart) / 60000) + 1440) % 1440;
+        auto elapsed = int64_t(now - clockStart) * clockRate;
+        return int(((minutes + elapsed / 60000) % 1440 + 1440) % 1440);
     }
     int click(Disc &d, const Play &play, int x, int y, int now)
     {
@@ -301,7 +300,8 @@ struct Activity
             int value = clockMinutes(now);
             if (in(201, 341, 58, 68) || in(382, 341, 58, 68))
             {
-                minutes = (value + (x < 300 ? 1435 : 5)) % 1440;
+                minutes = value;
+                clockRate = x < 300 ? -3600 : 3600;
                 clockStart = now;
                 sound(d, play, "ratchet");
             }
@@ -309,7 +309,17 @@ struct Activity
             {
                 minutes = value;
                 clockStart = now;
-                stopped = !stopped;
+                clockRate = 0;
+            }
+            else if (in(190, 420, 80, 40))
+            {
+                dial = 1 + (x - 190) * 3 / 80;
+                sound(d, play, "numchng");
+            }
+            else if (in(390, 410, 75, 58))
+            {
+                face = (face + 1) % 4;
+                sound(d, play, "numchng");
             }
             else if (in(280, 410, 90, 65))
             {

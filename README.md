@@ -33,9 +33,13 @@ Click the original hotspots. Hold the crane arrows to move continuously. The pla
 
 ## What works
 
-The automated journey starts at boot and uses 111 timed clicks to visit all seven planets, repair the machine, reach the credits and return to the map. It visits 105 distinct entries and verifies that reloading the recorded inputs restores the same final frame and script flags. This covers one route. The separate activity tests exercise tile swaps, keyboard recording and playback, the crane, pinball, the clock, scaling, gravity changes and the slideshow.
+The automated journey starts at boot and uses 109 timed clicks to visit the seven planets, repair the machine, reach the final destination, roll credits and return to the map. The extended route uses 185 clicks. It also plays the optional introduction, launches all eight activities from the control room, tries alternate stadium choices, tests the six Chronos videos and opens the zoo map.
 
-**Known differences.** Pinball physics and scoring, crane objectives, scaling and some movement sequences remain approximate. Dialogue, music timing, palette cycles and transitions need more comparison. One frame in `cityclk1.mbm` contains an overlong run that the decoder clips. Quick saves depend on the runtime version, the disc and the system clock. In-progress sounds may restart or be skipped on load. The player does not import original saves.
+The extended run enters **148 of 149 master entries** through gameplay, including brief redirects. The exception is slot 69, a duplicate map redirect bypassed by the two neighboring scripts. The test renders 131 distinct entries at its sampling points. Both routes reload a saved input replay and check the final frame and script flags. The tests use accelerated game time with long waits between clicks. They do not prove every interaction works in real time.
+
+The separate activity tests exercise tile swaps, keyboard recording and playback, crane stacking, pinball collisions, clock controls, scaling, gravity changes and slideshow soundtracks. On the repair screen, each tool and part has a cursor with its own pickup point.
+
+**Known differences.** Pinball physics and scoring, crane objectives, clock alarms, scaling and some movement sequences remain approximate. Dialogue, music timing, palette cycles and transitions need more comparison. One frame in `cityclk1.mbm` contains an overlong run that the decoder clips. Quick saves depend on the runtime version and the disc. New saves preserve the clock's starting minute. In-progress sounds may restart or be skipped on load. The player does not import original saves.
 
 ## Headless native testing
 
@@ -45,10 +49,12 @@ These commands run without a virtual desktop or graphics driver. The audit enter
     build/jeep-native disc.iso --audit
     build/jeep-native disc.iso --exercise
     build/jeep-journey disc.iso
+    build/jeep-journey disc.iso --branches
     build/test_activity disc.iso
+    build/jeep-native disc.iso machine.sct 90000,55,36 92600@320,240:tool.ppm 93000,568,89 95500@320,240:part.ppm
     build/jeep-native disc.iso boot.sct 32000:title.ppm 34000,446,446 36500:menu.ppm 38000,446,350 43000:space.ppm 67000,595,447 70000:room.ppm 118000,595,447 122000:map.ppm
 
-Each argument after the starting page is an elapsed time in milliseconds followed by a colon and output path, or a comma and the two click coordinates. Events are processed in order. JSON lines on standard output report the zero-based page, sprite count, pending events and unresolved references.
+Each argument after the starting page is an elapsed time in milliseconds followed by a colon and output path, or a comma and the two click coordinates. Add `@x,y` before the colon to capture the script cursor at that position. Events are processed in order. JSON lines on standard output report the zero-based page, sprite count, pending events and unresolved references.
 
 The exercise run also tries hotspot centers from fresh scene states. On the tested disc it loaded all 149 entries including 16 activity slots and tried 779 actions with no unresolved references. This checks resource resolution and dispatch. A successful click can still produce the wrong behavior.
 
@@ -111,6 +117,6 @@ These thresholds were calibrated on one 1995 Windows copy. Timings can vary. The
 
 The Python tool swaps each target scene into the starting slot of a disposable SYSTEM.BAG and runs the Windows original under WineVDM for four seconds. Add `--slots 2 14` for a quick title and map capture. The comparator expects a complete run and returns a failure for missing or invalid captures.
 
-For each of 115 distinct scene scripts, the comparator takes the last original capture and checks every pixel against native frames at 100 ms intervals from 0 to 4.5 seconds or until the scene changes. On the tested copy the best frame per scene averaged **98.59% exact RGB agreement** across 640×480 pixels. Static backgrounds can dominate this number. The test excludes activities and routing scripts, allows different animation phases and measures neither gameplay nor audio. The five DOSBox examples above come from a separate continuous run.
+For each of 115 distinct scene scripts, the comparator takes the last original capture and checks every pixel against native frames at 100 ms intervals from 0 to 4.5 seconds or until the scene changes. On the tested copy the best frame per scene averaged **98.65% exact RGB agreement** across 640×480 pixels. Static backgrounds can dominate this number. The test excludes activities and routing scripts, allows different animation phases and measures neither gameplay nor audio. The five DOSBox examples above come from a separate continuous run.
 
 For motion studies use a separate directory with, for example, `--slots 27 110 --seconds 20`. These two scenes use numbered bitmap files for the ship. The native timing uses an estimated 100 ms per speed unit for that format. The 25-count movement in scene 110 took roughly eight seconds in the reference. The native version now takes 7.5 seconds. The reference machine's load affects these measurements.

@@ -98,27 +98,52 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
         sprite("clock3b", 468, 281);
         sprite("clock4a", 453, 119);
         sprite("clock4b", 90, 296);
-        sprite("clock7a", 201, 341);
-        sprite("clock7b", 382, 341);
+        sprite("clock7a", 201, 341, clockRate < 0);
+        sprite("clock7b", 382, 341, clockRate > 1);
         sprite("clock7c", 285, 430);
         sprite("clock7d", 390, 411);
-        sprite("clock7e", 290, 358, stopped);
+        sprite("clock7e", 290, 358);
         sprite("clock7f", 339, 45, m >= 720);
         sprite("clock9a", 285, 410, alarm);
-        digits(265, 45, ((m / 60 + 11) % 12 + 1) * 100 + m % 60, 4);
-        auto hand = [&](double phase, int len, int thickness, uint32_t color) {
-            double a = phase * 6.283185307;
-            for (int i = 0; i < len; ++i)
-                for (int j = -thickness; j <= thickness; ++j)
+        sprite("clock9b", 192, 424, dial);
+        digits(267, 45, m / 60 % 12, 2);
+        digits(303, 45, m % 60, 2);
+        for (int y : {49, 57})
+            for (int i = 0; i < 4; ++i)
+                dot(298 + i % 2, y + i / 2, 0xffffff);
+        if (face)
+        {
+            auto fill = rgb[200 * 640 + 235];
+            constexpr uint32_t colors[] = {0, 0x57ff57, 0x478bfb, 0xc447ff};
+            for (int y = 92; y < 340; ++y)
+                for (int x = 195; x < 444; ++x)
+                    if (rgb[y * 640 + x] == fill)
+                        dot(x, y, colors[face]);
+        }
+        if (dial)
+            for (int i = 0; i < 12; ++i)
+            {
+                double angle = (i + 1) * 6.283185307 / 12;
+                sprite("clock5" + std::string(1, char('a' + dial - 1)), 299 + int(std::round(96 * std::sin(angle))),
+                       201 - int(std::round(96 * std::cos(angle))), i);
+            }
+        // The disc stores one quadrant and a pivot in each bitmap header.
+        auto hand = [&](const std::string &id, int position) {
+            int index = position % 30;
+            auto &im = d.image(id + ".mbm");
+            auto &f = im.frames.at(index <= 15 ? index : 30 - index);
+            for (int j = 0; j < f.h; ++j)
+                for (int i = 0; i < f.w; ++i)
                 {
-                    double off = j * (len - i) / double(len);
-                    dot(319 + int(i * std::sin(a) + off * std::cos(a)), 216 + int(-i * std::cos(a) + off * std::sin(a)),
-                        color);
+                    auto color = f.pixels[j * f.w + i];
+                    if (color != f.mask)
+                        dot(319 + (position > 30 ? -1 : 1) * (i - f.x),
+                            216 + (position > 15 && position <= 45 ? -1 : 1) * (j - f.y), im.pal[color]);
                 }
         };
-        hand(m / 720., 76, 11, 0xbe0028);
-        hand(m / 60., 98, 8, 0xff0044);
-        hand(stopped ? 0 : ((now - clockStart) % 60000) / 60000., 86, 2, 0x042043);
+        hand("clock8", clockRate == 1 ? (now - clockStart) / 1000 % 60 : 0);
+        hand("clock1", m / 12 % 60);
+        hand("clock2", m % 60);
     }
     else if (name == "music")
     {
