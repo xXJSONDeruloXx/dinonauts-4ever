@@ -217,6 +217,15 @@ try
         check(restored.localMinute == 1439 && restored.rgb == clock.rgb, "clock replay");
     }
     enter("turvy");
+    check(a.previousDir == 2 && a.dir == 0 && a.turn == a.since, "opening fall from floor to ceiling");
+    advance(599);
+    auto beforeStep = e.rgb;
+    advance(1);
+    check(beforeStep != e.rgb, "gravity animation step");
+    advance(1800);
+    auto settled = e.rgb;
+    advance(1000);
+    check(settled == e.rgb, "gravity landing must hold");
     for (int pet : {237, 375})
     {
         tap(pet, 266);

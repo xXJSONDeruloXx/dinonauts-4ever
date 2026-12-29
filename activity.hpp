@@ -89,6 +89,11 @@ struct Activity
     {
         name = app.substr(0, app.find('.'));
         since = last = press = clockStart = now;
+        if (name == "turvy")
+        {
+            previousDir = 2;
+            turn = now;
+        }
         if (name == "puzzle")
         {
             scramble();

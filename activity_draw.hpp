@@ -259,18 +259,27 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
         std::string id = animal ? "turvy4" : "turvy3";
         // All 12 directed transitions start at a wall. Recover each wall's
         // anchor from the end of the fall from the ceiling to that wall.
-        int x = animal ? 58 : 47, y = animal ? 29 : 26;
-        if (from != 0)
+        int x = animal ? 58 : 64, y = animal ? 29 : 28;
+        if (from == 2)
         {
-            auto &landing = d.image(id + paths[animal][0][from] + ".mbm").frames.back();
+            // The floor-to-ceiling sequence starts two pixels higher than
+            // the orange character's final bounce in the opposite direction.
+            auto &landing = d.image(id + "a.mbm").steps.back();
+            x += landing.x;
+            y += landing.y;
+        }
+        else if (from != 0)
+        {
+            auto &landing = d.image(id + paths[animal][0][from] + ".mbm").steps.back();
             x -= landing.x;
             y -= landing.y;
         }
         id += paths[animal][from][dir];
         auto &image = d.image(id + ".mbm");
-        int frame = dir == from ? 0 : std::min(int(image.frames.size()) - 1, (now - turn) / 75);
-        auto &f = image.frames[frame];
-        sprite(id, x - f.x, y - f.y, frame);
+        // The last steps repeat poses with different offsets as the character settles.
+        int tick = dir == from ? 0 : std::min(int(image.steps.size()) - 1, (now - turn) / 110);
+        auto &step = image.steps[tick];
+        sprite(id, x - step.x, y - step.y, step.id);
     }
     else if (name == "pinball")
     {
