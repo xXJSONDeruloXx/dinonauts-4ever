@@ -46,7 +46,33 @@ struct Activity
     }
     int clockDirection = 0, dial = 0, face = 0;
     bool clockStopped = false;
-    int minutes = 0, clockStart = 0, alarm = 0;
+    int minutes = 0, clockStart = 0, alarm = 0, alarmMinute = 0, checkedTicks = 0;
+    enum class Hand
+    {
+        None,
+        Minute,
+        Hour,
+        Alarm
+    };
+    Hand grabbed = Hand::None;
+    bool dragging() const
+    {
+        return object >= 0 || grabbed != Hand::None;
+    }
+    static int clockDelta(int target, int value, int period)
+    {
+        int delta = target - value % period;
+        if (delta > period / 2)
+            delta -= period;
+        if (delta < -period / 2)
+            delta += period;
+        return delta;
+    }
+    static int degrees(int x, int y)
+    {
+        double a = std::atan2(double(x - 319), double(216 - y));
+        return (int(std::round(a * 180 / 3.141592653589793)) + 360) % 360;
+    }
     int crane = 0, held = -1, blueprint = 0, explosion = -1000;
     int craneX = 20, craneMotion = -1000, joystick = 1;
     int dropColumn = -1, dropTime = -1000, pickupTime = -1000;
@@ -169,6 +195,23 @@ struct Activity
     int click(Disc &d, const Play &play, int x, int y, int now)
     {
         auto in = [&](int a, int b, int w, int h) { return x >= a && x < a + w && y >= b && y < b + h; };
+        if (grabbed != Hand::None)
+        {
+            int angle = degrees(x, y);
+            if (grabbed == Hand::Alarm)
+                alarmMinute = angle * 2;
+            else
+            {
+                int value = clockMinutes(now);
+                int delta =
+                    grabbed == Hand::Minute ? clockDelta(angle / 6, value, 60) : clockDelta(angle * 2, value, 720);
+                minutes = (value + delta + 1440) % 1440;
+                clockStart = now;
+                checkedTicks = 0;
+            }
+            grabbed = Hand::None;
+            return 0;
+        }
         if (name == "pinball" && object >= 0)
         {
             auto &b = bumpers[object];
@@ -378,42 +421,45 @@ struct Activity
         else if (name == "xxxclock")
         {
             int value = clockMinutes(now);
+            auto reset = [&] {
+                checkedTicks = 0;
+                minutes = value;
+                clockStart = now;
+            };
             if (in(201, 341, 58, 68) || in(382, 341, 58, 68))
             {
-                minutes = value;
+                reset();
                 clockDirection = x < 300 ? -1 : 1;
                 clockStopped = false;
-                clockStart = now;
                 sound(d, play, "ratchet");
             }
             else if (in(280, 350, 80, 56))
             {
-                minutes = value;
-                clockStart = now;
+                reset();
                 clockDirection = 0;
                 clockStopped = true;
             }
-            else if (in(190, 420, 80, 40))
+            else if (in(190, 425, 81, 30))
             {
-                dial = 1 + (x - 190) * 3 / 80;
+                dial = 1 + (x - 190) / 27;
                 sound(d, play, "numchng");
             }
             else if (in(390, 410, 75, 58))
             {
                 face = (face + 1) % 4;
-                sound(d, play, "numchng");
+                sound(d, play, "colorchg");
             }
-            else if (in(280, 410, 90, 65))
+            else if (in(285, 410, 81, 20))
+                alarm = (x - 285) / 27;
+            else if (in(285, 430, 81, 40))
+                alarm = 3;
+            else if (std::hypot(x - 319, y - 216) <= 120)
             {
-                alarm = (alarm + 1) % 4;
-                sound(d, play, std::array<std::string, 4>{"numchng", "alarmclk", "alrmmus", "alrmbuzz"}[alarm]);
-            }
-            else if (in(190, 75, 260, 265))
-            {
-                double angle = std::atan2(double(x - 320), double(216 - y));
-                minutes = value - value % 60 + (int(std::round(angle * 30 / 3.14159265)) + 60) % 60;
-                clockStart = now;
-                sound(d, play, "ratchet");
+                int mark = degrees(x, y) / 6;
+                int minute = std::abs(clockDelta(mark, value, 60));
+                int hour = std::abs(clockDelta(mark, value / 12, 60));
+                int bell = std::abs(clockDelta(mark, alarmMinute / 12, 60));
+                grabbed = bell < std::min(hour, minute) ? Hand::Alarm : minute <= hour ? Hand::Minute : Hand::Hour;
             }
             else
                 sound(d, play, "dinoface");
@@ -534,6 +580,17 @@ struct Activity
     }
     void tick(Disc &d, const Play &play, int now)
     {
+        if (name == "xxxclock" && clockDirection && alarm < 3)
+        {
+            int ticks = (now - clockStart) / 55;
+            int first = ((alarmMinute - minutes) * clockDirection % 720 + 720) % 720;
+            if (!first)
+                first = 720;
+            // A headless step can pass the alarm without landing on its minute.
+            for (int t = first + (checkedTicks + 720 - first) / 720 * 720; t <= ticks; t += 720)
+                sound(d, play, std::array<std::string, 3>{"alarmclk", "alrmmus", "alrmbuzz"}[alarm]);
+            checkedTicks = ticks;
+        }
         if (joystick != 1 && now - craneMotion > 100)
         {
             craneX = columnX(crane);

@@ -199,7 +199,7 @@ inline int run(Engine &e, int startPage)
                         repeatAt = e.now + delay;
                     }
                     session.send(e, x, y);
-                    if (e.activity.object >= 0)
+                    if (e.activity.dragging())
                     {
                         SetCapture(w);
                         dragX = x;
@@ -210,7 +210,7 @@ inline int run(Engine &e, int startPage)
             if (msg.message == WM_LBUTTONUP && dragX >= 0)
             {
                 auto v = viewport(w);
-                if (GetCapture() == w && e.activity.object >= 0 && v.right > v.left && v.bottom > v.top)
+                if (GetCapture() == w && e.activity.dragging() && v.right > v.left && v.bottom > v.top)
                 {
                     int x = std::clamp((int16_t(LOWORD(msg.lParam)) - v.left) * 640 / (v.right - v.left), 0L, 639L);
                     int y = std::clamp((int16_t(HIWORD(msg.lParam)) - v.top) * 480 / (v.bottom - v.top), 0L, 479L);

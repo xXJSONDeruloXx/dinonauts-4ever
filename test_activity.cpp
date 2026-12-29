@@ -236,6 +236,43 @@ try
         check(a.dial == i + 1 && a.face == i + 1 && e.rgb[200 * 640 + 235] != pixel, "clock face");
     }
     {
+        Activity watch;
+        watch.enter("xxxclock.app", 0, 350);
+        int time = 0;
+        auto point = [&](int x, int y) { watch.click(disc, {}, x, y, time); };
+        point(319, 150);
+        check(watch.grabbed == Activity::Hand::Alarm, "select alarm hand");
+        point(400, 216);
+        check(watch.alarmMinute == 180 && !watch.dragging(), "alarm at three");
+        point(240, 170);
+        point(319, 130);
+        check(watch.minutes == 360, "minute hand carries into next hour");
+        point(319, 280);
+        point(400, 216);
+        check(watch.minutes == 180, "set hour hand");
+        int rings = 0;
+        Play count = [&](const Sample &) { ++rings; };
+        for (int i = 0; i < 3; ++i)
+        {
+            point(298 + i * 27, 420);
+            check(watch.alarm == i, "select alarm sound");
+            point(405, 380);
+            watch.tick(disc, count, time + 719 * 55);
+            check(rings == 2 * i, "alarm not early");
+            watch.tick(disc, count, time + 721 * 55);
+            time += 722 * 55;
+            watch.tick(disc, count, time);
+            check(rings == 2 * i + 1, "one alarm on forward crossing");
+            point(222, 380);
+            time += 2 * 55;
+            watch.tick(disc, count, time);
+            check(rings == 2 * i + 2, "reverse crossing");
+        }
+        point(320, 445);
+        watch.tick(disc, count, time + 1441 * 55);
+        check(watch.alarm == 3 && rings == 6, "disable alarm");
+    }
+    {
         Engine clock(disc);
         clock.localMinute = 1439;
         Session saved{e.labels.at("xxxclock.app")};

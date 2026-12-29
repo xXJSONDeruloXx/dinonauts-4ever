@@ -141,21 +141,21 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
         sprite("bumpr6", 291, 45, 10);
         sprite("bumpr6", 303, 45, m % 60 / 10);
         sprite("bumpr6", 315, 45, m % 10);
-        {
-            auto fill = rgb[200 * 640 + 235];
-            constexpr uint32_t colors[] = {0xef6300, 0x56ff59, 0x3f8cf9, 0xc447ff};
-            for (int y = 92; y <= 340; ++y)
-                for (int x = 195; x < 444; ++x)
-                    if (rgb[y * 640 + x] == fill)
-                        dot(x, y, colors[face]);
-        }
+        auto fill = rgb[200 * 640 + 235];
         if (dial)
             for (int i = 0; i < 12; ++i)
             {
-                double angle = (i + 1) * 6.283185307 / 12;
-                sprite("clock5" + std::string(1, char('a' + dial - 1)), 299 + int(std::round(96 * std::sin(angle))),
-                       201 - int(std::round(96 * std::cos(angle))), i);
+                // Win16 uses 3.14 for pi and truncates the absolute position.
+                double angle = (i + 1) * (3.14 / 6);
+                auto id = "clock5" + std::string(1, char('a' + dial - 1));
+                auto &pivot = d.image(id + ".mbm").frames.at(i);
+                sprite(id, int(320 + 98 * std::sin(angle)) - pivot.x, int(216 - 98 * std::cos(angle)) - pivot.y, i);
             }
+        constexpr uint32_t colors[] = {0xef6300, 0x56ff59, 0x3f8cf9, 0xc447ff};
+        for (int y = 92; y <= 340; ++y)
+            for (int x = 195; x < 444; ++x)
+                if (rgb[y * 640 + x] == fill)
+                    dot(x, y, colors[face]);
         // The disc stores one quadrant and a pivot in each bitmap header.
         auto hand = [&](const std::string &id, int position) {
             int index = position % 30;
@@ -171,9 +171,12 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
                             216 + (position > 15 && position <= 45 ? -1 : 1) * (j - f.y), colors[color]);
                 }
         };
-        hand("clock8", !clockDirection && !clockStopped ? (now - clockStart) / 1000 % 60 : 0);
-        hand("clock1", m / 12 % 60);
-        hand("clock2", m % 60);
+        auto pose = [&](Hand id, int mark) {
+            return grabbed == id && mouseX >= 0 && mouseY >= 0 ? degrees(mouseX, mouseY) / 6 : mark;
+        };
+        hand("clock8", pose(Hand::Alarm, alarmMinute / 12));
+        hand("clock1", pose(Hand::Hour, m / 12 % 60));
+        hand("clock2", pose(Hand::Minute, m % 60));
     }
     else if (name == "music")
     {

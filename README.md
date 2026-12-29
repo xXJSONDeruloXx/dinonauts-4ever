@@ -18,8 +18,9 @@ These pairs show the same scenes. Click either image to inspect its original 640
 | [![Pinball 3.384 seconds after launch](docs/dos-pinball.png)](docs/dos-pinball.png) | [![Native pinball at the same time, with 225 points](docs/native-pinball.png)](docs/native-pinball.png) |
 | [![DOSBox pinball after all five balls, 59,165 points](docs/dos-five.png)](docs/dos-five.png) | [![Native pinball after the same five launches, 59,165 points](docs/native-five.png)](docs/native-five.png) |
 | [![Crane arrow assembled with three blocks in DOSBox](docs/dos-crane.png)](docs/dos-crane.png) | [![Crane arrow assembled with the native joystick and magnet](docs/native-crane.png)](docs/native-crane.png) |
+| [![Roman numerals at 11:37 PM in DOSBox](docs/dos-clock.png)](docs/dos-clock.png) | [![Native Roman numerals and alarm hand at 11:37 PM](docs/native-clock.png)](docs/native-clock.png) |
 
-The left column uses DOSBox SVN, the Windows 3.1 S3 640×480 true-color driver and original game. Capture used windowed surface output with no scaler and mouse locking disabled. The first five pairs come from continuous play. The four activities use isolated starts and muted output. The title bar is part of the guest display. Results may differ with other drivers or configurations.
+The left column uses DOSBox SVN, the Windows 3.1 S3 640×480 true-color driver and original game. Capture used windowed surface output with no scaler and mouse locking disabled. The first five pairs come from continuous play. The activities use isolated starts and muted output. The title bar is part of the guest display. Results may differ with other drivers or configurations.
 
 The right column comes straight from the native framebuffer. The renderer reads the background palette and applies the animation files' palette offsets. This recovers colors missing in the DOSBox title and flight captures. The screenshots document this particular comparison. They do not certify every color, transition or animation against period hardware.
 
@@ -62,6 +63,9 @@ These commands run without a virtual desktop or graphics driver. The audit enter
     build/jeep-native disc.iso machine.sct 90000,55,36 92600@320,240:tool.ppm 93000,568,89 95500@320,240:part.ppm
     build/jeep-native disc.iso scaler.app 1000:before.ppm 1100,365,300,4200 5500:middle.ppm 6000,365,300,7000 13500:after.ppm
     build/jeep-native disc.iso xxxclock.app --minute 1439 0,405,380 54:before.ppm 55:midnight.ppm 1000:after.ppm
+    build/jeep-native disc.iso xxxclock.app --minute 1417 0,230,435 0:roman.ppm
+
+Drag a hand or click it and then click its destination. The blue hand sets a 12-hour alarm. Select a sound from the three icons above the Alarm button. The button clears the selection. To compare the three dial styles at 11:37 PM, we aligned the DOSBox image by the 10-pixel title bar. All 65,985 pixels in the dial area (x 185–449, y 91–339) matched for each style.
     build/jeep-native disc.iso boot.sct 32000:title.ppm 34000,446,446 36500:menu.ppm 38000,446,350 43000:space.ppm 67000,595,447 70000:room.ppm 118000,595,447 122000:map.ppm
 
 Use `--minute N` immediately after the page name to set the initial clock to N minutes after midnight (0–1439). Otherwise it starts at the host's local time. The example above checks the clock crossing midnight. In a muted DOSBox run the right arrow advanced 77 minutes in about 4.2 seconds. Both arrows now step one minute per 55 ms.
