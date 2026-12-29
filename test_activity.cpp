@@ -208,13 +208,21 @@ try
     }
     enter("pinball");
     tap(550, 438);
-    check(a.shots == 4 && a.firing && a.launching && a.px == 465, "launch lane");
+    check(a.shots == 4 && a.firing && a.launching && a.px == 464, "launch lane");
     Activity fine = a;
     Activity flipped = a;
     flipped.click(disc, {}, 418, 375, e.now);
     flipped.tick(disc, {}, e.now + 200);
     advance(200);
     check(a.py == flipped.py && a.vy == flipped.vy, "flipper cannot redirect a distant ball");
+    // Frame samples from a hands-off launch in the Windows 3.1 reference.
+    // Allow for its 100 ms capture interval and the guest window offset.
+    for (auto [ms, x, y, points] : std::array<std::array<int, 4>, 4>{
+             {{1166, 377, 108, 10}, {1666, 228, 61, 210}, {2259, 348, 58, 220}, {3384, 349, 101, 225}}})
+    {
+        advance(a.launchTime + ms - e.now);
+        check(std::abs(a.px - x) < 28 && std::abs(a.py - y) < 28 && a.score == points, "pinball opening trajectory");
+    }
     for (int i = 0; i < 300 && a.firing; i++)
         advance(200);
     check(!a.firing && a.score > 0 && a.px > 300 && a.px < 350, "pinball scoring and drain");

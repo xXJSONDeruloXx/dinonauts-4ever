@@ -20,6 +20,7 @@
 !test_activity.cpp
 !compare.cpp
 !capture_scenes.py
+!silent_reference.py
 !docs/
 !docs/dos-*.png
 !docs/native-*.png

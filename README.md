@@ -97,6 +97,16 @@ The host requests 256-color compatibility for the child and adjusts the game cli
 
 ### Headless reference testing
 
+For a muted test of the original, point `silent_reference.py` at the private-desktop runner, your DOSBox SVN executable, a prepared Windows 3.1 guest directory, your ISO and a fresh output path. The guest root should contain WINDOWS, RUNEXIT.EXE and DINONAUT with the installed profile. Use a trusted local guest. The tool copies it to a temporary folder, disables mixer output and MIDI in a fresh DOSBox configuration, and keeps the original guest and ISO unchanged.
+
+    python silent_reference.py build\jeep.exe C:\dos\dosboxsvn.exe C:\guest C:\disc.iso C:\runs\pinball --slot 61 --seconds 36 --period 100 --click 9600,435,478,130
+
+Omit `--slot` for a normal boot. A nonzero slot substitutes the desired entry in a temporary master script for isolated startup tests. Navigation from that entry can differ from normal gameplay. Repeat `--click` for additional input. The runner samples during holds, stores BMPs and capture.jsonl, then prints a JSON summary. The 100 ms example takes about 420 MiB. The guest mouse driver applies acceleration, so check clicks against the recorded frames. The native CLI uses direct 640×480 coordinates.
+
+The pinball test compares the opening shot against four observations from a muted original run. It checks position within 28 pixels and exact cumulative scores of 10, 210, 220 and 225. Later rebounds and the final score still diverge.
+
+### WineVDM and custom reference commands
+
 Run from a logged-in Windows session. No screen interaction, administrator access or desktop switching is needed. A private desktop separates the windows and input. It does not isolate filesystem changes or audio. Only run trusted programs. Test processes are terminated after the deadline, so use disposable profiles.
 
     python smoke.py C:\runs\new01 --run build\jeep.exe C:\vdm\otvdmw.exe C:\disc\WINJEEP.EXE C:\profile

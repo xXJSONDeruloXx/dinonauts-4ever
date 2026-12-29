@@ -61,7 +61,7 @@ struct Activity
     double px = 0, py = 0, vx = 0, vy = 0;
     int shots = 5, score = 0, object = -1;
     bool firing = false, launching = false;
-    int launchTime = -2000, flipTime = -2000;
+    int launchTime = -2000, flipTime = -2000, railScoreTime = -2000;
     struct Bumper
     {
         std::string id;
@@ -435,10 +435,10 @@ struct Activity
                 shots--;
                 firing = launching = true;
                 launchTime = now;
-                px = 465;
-                py = 412;
+                px = 464;
+                py = 425;
                 vx = 0;
-                vy = -345;
+                vy = 0;
                 last = now;
                 sound(d, play, "loader");
             }
@@ -497,20 +497,24 @@ struct Activity
             last += 5;
             if (launching)
             {
-                py += vy * .005;
-                if (py > 145)
+                // The loader pauses at the bottom, then accelerates the ball
+                // into the top deflector. Keep this separate from gravity.
+                int elapsed = std::max(0, last - launchTime - 420);
+                py = 425 - .00087 * elapsed * elapsed;
+                if (py > 106)
                     continue;
                 launching = false;
-                px = 440;
-                vx = -170;
-                vy = -225;
+                py = 106;
+                vx = -525;
+                vy = 0;
+                score += 10;
                 sound(d, play, "bumpjet");
             }
-            vy += .95;
+            vy += 1.55;
             px += vx * .005;
             py += vy * .005;
             // Resolve the closest point on a rail, including rounded endpoints.
-            auto rail = [&](double x, double y, double x2, double y2, double radius = 12.) {
+            auto rail = [&](double x, double y, double x2, double y2, double radius = 12., double bounce = .91) {
                 double u = x2 - x, v = y2 - y;
                 double t = std::clamp(((px - x) * u + (py - y) * v) / (u * u + v * v), 0., 1.);
                 double dx = px - x - t * u, dy = py - y - t * v;
@@ -524,18 +528,31 @@ struct Activity
                 double normal = dx * vx + dy * vy;
                 if (normal >= 0)
                     return false;
-                vx -= 1.91 * normal * dx;
-                vy -= 1.91 * normal * dy;
+                vx -= (1 + bounce) * normal * dx;
+                vy -= (1 + bounce) * normal * dy;
                 return true;
             };
-            if (rail(159, 112, 259, 12) || rail(382, 12, 481, 111) || rail(159, 353, 304, 432))
+            if (rail(159, 112, 259, 12, 12, 1.) || rail(382, 12, 481, 111, 12, 1.))
             {
-                score += 220;
+                vx *= .82;
+                vy *= .62;
+                score += 10;
+                sound(d, play, "bmpslide");
+            }
+            if (rail(159, 353, 304, 432) && last - railScoreTime >= 250)
+            {
+                railScoreTime = last;
+                score += 20;
                 sound(d, play, "bmpslide");
             }
             rail(440, 325, 406, 361);
             rail(346, 432, 441, 432);
-            rail(440, 180, 481, 141);
+            if (rail(440, 180, 481, 141, 12, 1.))
+            {
+                vx *= .71;
+                vy *= .76;
+                score += 5;
+            }
             int phase = last - flipTime;
             bool rising = phase >= 0 && phase < 150;
             if (rail(418, 375, 355, rising ? 352 : 425, 18) && rising)
@@ -547,13 +564,17 @@ struct Activity
             if (px < 171)
             {
                 px = 171;
-                vx = std::abs(vx);
+                if (vx < 0)
+                    score += 5;
+                vx = std::abs(vx) * .6;
+                vy *= .65;
             }
             double right = py >= 180 ? 429 : 469;
             if (px > right && vx > 0)
             {
                 px = right;
                 vx = -vx;
+                score += 5;
             }
             if (py < 24)
             {
@@ -571,11 +592,28 @@ struct Activity
                 if (b.x < 145 || b.x > 440)
                     continue;
                 auto &f = d.image("bumpr" + b.id + ".mbm").frames.front();
+                if (b.id.starts_with("4"))
+                {
+                    bool vertical = b.id == "4b" || b.id == "4c";
+                    int cx = b.x + f.w / 2, cy = b.y + f.h / 2;
+                    int ax = vertical ? (b.id == "4c" ? 18 : -18) : 0;
+                    int ay = vertical ? 0 : (b.id == "4a" ? -18 : 18);
+                    int dx = vertical ? 0 : 44, dy = vertical ? 44 : 0;
+                    if (rail(cx + ax, cy + ay, cx - ax + dx, cy - ay + dy, 20, .59) ||
+                        rail(cx + ax, cy + ay, cx - ax - dx, cy - ay - dy, 20, .59) ||
+                        rail(cx - ax + dx, cy - ay + dy, cx - ax - dx, cy - ay - dy))
+                    {
+                        score += 200;
+                        b.flash = last + 120;
+                        sound(d, play, "bmpnojet");
+                    }
+                    continue;
+                }
                 if (b.id == "2d")
                 {
                     if (rail(b.x + 17, b.y + 17, b.x + 17, b.y + 85, 29))
                     {
-                        score += 220;
+                        score += 200;
                         b.flash = last + 120;
                         sound(d, play, "bmpslide");
                     }
@@ -587,9 +625,12 @@ struct Activity
                 double dot = (vx * dx + vy * dy) / len;
                 if (dot >= 0)
                     continue;
-                vx -= 2 * dot * dx / len;
-                vy -= 2 * dot * dy / len;
-                score += b.id.starts_with("1") ? 1025 : 220;
+                double impulse = std::max(125., -dot) - dot;
+                vx += impulse * dx / len;
+                vy += impulse * dy / len;
+                if (b.flash > last)
+                    continue;
+                score += b.id.starts_with("1") ? 1000 : 200;
                 b.flash = last + 120;
                 sound(d, play, "bmpnojet");
             }
