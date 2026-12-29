@@ -77,7 +77,7 @@ struct Action
     int x = 0, y = 0, z = 0, lo = 0, hi = 99999, delay = 0, speed = 1;
     bool chain = false, repeat = false, hold = false, visible = false, flipX = false, flipY = false;
     Words change;
-    int dx = 0, dy = 0, travel = 0;
+    int dx = 0, dy = 0, passes = 0, stride = 1;
 };
 struct Group
 {
@@ -95,6 +95,19 @@ struct Sprite
     bool loop, hold, backwards, flipX, flipY;
     int dx = 0, dy = 0, travel = 0;
     int variableAction = -1;
+    int stride = 1, motionTicks = 0;
+    int displacement(int distance, int elapsed) const
+    {
+        if (!travel)
+            return 0;
+        elapsed = std::clamp(elapsed, 0, travel);
+        if (!motionTicks)
+            return int(int64_t(distance) * elapsed / travel);
+        // Motion integrates 12-bit fixed-point velocities. Repeated poses
+        // consume time but only distinct bitmap records divide the distance.
+        int64_t velocity = int64_t(distance) * 4096 / motionTicks;
+        return int((velocity * stride * (elapsed / 55 / stride)) >> 12);
+    }
 };
 struct Event
 {
@@ -183,7 +196,7 @@ struct Engine
     std::vector<uint32_t> rgb = std::vector<uint32_t>(640 * 480);
     Image *bg = nullptr;
     Palette palette{};
-    int page = -1, now = 0, entered = 0, frameTime = 60;
+    int page = -1, now = 0, entered = 0, frameTime = 55;
     int playbackSpeed = 1;
     int localMinute = 0;
     std::function<void(const Sample &)> play;
@@ -310,7 +323,7 @@ struct Engine
         if (onEnter)
             onEnter(page);
         entered = now;
-        frameTime = 60;
+        frameTime = 55;
         playbackSpeed = 1;
         bg = nullptr;
         music.clear();
@@ -344,7 +357,7 @@ struct Engine
         Words cond;
         Rect hot;
         bool automatic = false, chain = false, explicitHot = false;
-        int dx = 0, dy = 0, travel = 0;
+        int dx = 0, dy = 0, passes = 0, stride = 1;
         int alternatives = 0, ambientCount = 0;
         std::vector<int> weights;
         bool sequence = false, inQuote = false;
@@ -396,7 +409,14 @@ struct Engine
             {
                 dx = num(1);
                 dy = num(2);
-                travel = std::clamp(num(4), 1, 300) * 1000;
+                passes = stride = 1;
+                for (int i = 3; i + 1 < int(w.size()); ++i)
+                {
+                    if (get(i) == "time")
+                        passes = std::clamp(num(i + 1), 1, 300);
+                    if (get(i) == "stepsize")
+                        stride = std::clamp(num(i + 1), 1, 300);
+                }
                 continue;
             }
             if (t == "mouse")
@@ -563,8 +583,10 @@ struct Engine
                 a.chain = a.op == "clicknext";
                 a.dx = dx;
                 a.dy = dy;
-                a.travel = travel;
-                dx = dy = travel = 0;
+                a.passes = passes;
+                a.stride = stride;
+                dx = dy = passes = 0;
+                stride = 1;
                 a.repeat = get(j + 4) == "repeat";
                 a.speed = num(j + 5);
                 a.variable = get(j + 5) == "variable";
@@ -698,20 +720,34 @@ struct Engine
                 auto &im = disc->animation(a.pic, a.fileRange);
                 int lo = std::clamp(a.lo, 0, int(im.steps.size()) - 1),
                     hi = std::clamp(a.hi, lo, int(im.steps.size()) - 1);
-                // Timed bitmap ranges use a different cadence from MBM sequences.
-                // Approximately 100 ms per speed unit in the two observed departures.
                 int speed = a.variable ? playbackSpeed : a.speed;
-                int dt = std::min(100, std::abs(speed)) * (a.fileRange.empty() ? frameTime : 100);
+                int ticks = std::min(100, std::abs(speed));
+                int dt = ticks * frameTime;
                 duration = (hi - lo + 1) * dt;
-                int travel = a.travel;
-                if (!a.fileRange.empty())
-                    travel = (travel / 1000) * dt;
+                int travel = a.passes * duration;
                 if (travel)
                     duration = travel;
                 std::erase_if(sprites, [&](auto &s) { return s.group == group; });
-                sprites.push_back({&im, group, a.x, a.y, a.z, lo, hi, dt, now, a.repeat,
-                                   a.hold || (lo == hi && !travel), speed < 0, a.flipX, a.flipY, a.dx, a.dy, travel,
-                                   a.variable ? index : -1});
+                sprites.push_back({&im,
+                                   group,
+                                   a.x,
+                                   a.y,
+                                   a.z,
+                                   lo,
+                                   hi,
+                                   dt,
+                                   now,
+                                   a.repeat,
+                                   a.hold || (lo == hi && !travel),
+                                   speed < 0,
+                                   a.flipX,
+                                   a.flipY,
+                                   a.dx,
+                                   a.dy,
+                                   travel,
+                                   a.variable ? index : -1,
+                                   a.stride,
+                                   int(im.frames.size()) * a.passes * ticks});
             }
         }
         if (!a.snd.empty() && a.snd != "0")
@@ -842,9 +878,8 @@ struct Engine
             }
             k = std::min(n - 1, k);
             auto step = s.img->steps[s.backwards ? s.last - k : s.first + k];
-            double progress = s.travel ? std::min(1., double(now - s.start) / s.travel) : 0.;
-            draw(s.img->frames[step.id], s.x + int(s.dx * progress) + (s.flipX ? step.x : -step.x),
-                 s.y + int(s.dy * progress) + (s.flipY ? step.y : -step.y), &s);
+            draw(s.img->frames[step.id], s.x + s.displacement(s.dx, now - s.start) + (s.flipX ? step.x : -step.x),
+                 s.y + s.displacement(s.dy, now - s.start) + (s.flipY ? step.y : -step.y), &s);
         }
         for (auto &line : captions)
         {

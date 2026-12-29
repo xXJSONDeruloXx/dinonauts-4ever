@@ -71,16 +71,36 @@ try
     }
     e.load(e.labels.at("trvyscrb.sct"));
     e.tick(0);
-    auto ship = std::find_if(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 7500; });
+    auto ship = std::find_if(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 12375; });
     check(ship != e.sprites.end() && ship->last - ship->first == 2, "ship animation sequence");
     check(disc.image("cubicon/shiplv1.bbm").frames.size() == 1, "static frame isolation");
-    e.tick(8000);
-    check(std::any_of(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 2400; }),
+    // The leading red pixel moved left by 112 pixels in 6,922 ms in DOSBox.
+    check(ship->displacement(ship->dx, 11770) - ship->displacement(ship->dx, 4848) == -112, "ship velocity");
+    e.tick(12375);
+    check(std::any_of(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 3960; }),
           "ship second movement");
     e.load(e.labels.at("cubelea3.sct"));
-    e.tick(e.now + 3000);
-    check(std::any_of(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 9900; }),
+    e.tick(e.now + 6500);
+    check(std::any_of(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 16335; }),
           "Cubicon departure");
+    {
+        Engine band(disc);
+        band.load(band.labels.at("musitron.sct"));
+        band.tick(0);
+        auto walker = std::find_if(band.sprites.begin(), band.sprites.end(), [](auto &s) { return s.dx == 220; });
+        check(walker != band.sprites.end() && walker->stride == 3 && walker->travel == 2640, "walking animation");
+        check(walker->displacement(220, 164) == 0 && walker->displacement(220, 165) == 27 &&
+                  walker->displacement(220, 1650) == 274,
+              "fixed point walk");
+        for (auto [flag, when] :
+             std::array<std::pair<const char *, int>, 3>{{{"th_in", 2640}, {"dc_in", 4290}, {"sp_in", 6600}}})
+        {
+            band.tick(when - 1);
+            check(!band.local.contains(flag), "early arrival");
+            band.tick(when);
+            check(band.local.contains(flag), "arrival switch");
+        }
+    }
     int count = 0;
     e.play = [&](const Sample &s) {
         check(s.rate >= 4000 && !s.pcm.empty(), "empty voice");

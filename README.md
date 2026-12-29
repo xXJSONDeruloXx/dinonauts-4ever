@@ -19,6 +19,7 @@ These pairs show the same scenes. Click either image to inspect its original 640
 | [![DOSBox pinball after all five balls, 59,165 points](docs/dos-five.png)](docs/dos-five.png) | [![Native pinball after the same five launches, 59,165 points](docs/native-five.png)](docs/native-five.png) |
 | [![Crane arrow assembled with three blocks in DOSBox](docs/dos-crane.png)](docs/dos-crane.png) | [![Crane arrow assembled with the native joystick and magnet](docs/native-crane.png)](docs/native-crane.png) |
 | [![Roman numerals at 11:37 PM in DOSBox](docs/dos-clock.png)](docs/dos-clock.png) | [![Native Roman numerals and alarm hand at 11:37 PM](docs/native-clock.png)](docs/native-clock.png) |
+| [![Musitron entrance with black instruments in DOSBox](docs/dos-arrival.png)](docs/dos-arrival.png) | [![Musitron entrance with native instrument colors](docs/native-arrival.png)](docs/native-arrival.png) |
 
 The left column uses DOSBox SVN, the Windows 3.1 S3 640×480 true-color driver and original game. Capture used windowed surface output with no scaler and mouse locking disabled. The first five pairs come from continuous play. The activities use isolated starts and muted output. The title bar is part of the guest display. Results may differ with other drivers or configurations.
 
@@ -154,7 +155,7 @@ These thresholds were calibrated on one 1995 Windows copy. Timings can vary. The
 
 The Python tool swaps each target scene into the starting slot of a disposable SYSTEM.BAG and runs the Windows original under WineVDM for four seconds. Add `--slots 2 14` for a quick title and map capture. The comparator expects a complete run and returns a failure for missing or invalid captures.
 
-For each of 115 distinct scene scripts, the comparator takes the last original capture and checks every pixel against native frames at 100 ms intervals from 0 to 4.5 seconds or until the scene changes. On the tested copy the best frame per scene averaged **98.71% exact RGB agreement** across 640×480 pixels. Static backgrounds can dominate this number. The test excludes activities and routing scripts, allows different animation phases and measures neither gameplay nor audio. The five DOSBox examples above come from a separate continuous run.
+For each of 115 distinct scene scripts, the comparator takes the last original capture and checks every pixel against native frames at 100 ms intervals from 0 to 4.5 seconds or until the scene changes. On the tested copy the best frame per scene averaged **98.93% exact RGB agreement** across 640×480 pixels. Static backgrounds can dominate this number. The test excludes activities and routing scripts, allows different animation phases and measures neither gameplay nor audio. The five DOSBox examples above come from a separate continuous run.
 
 ### Script timing
 
@@ -169,4 +170,6 @@ I ran short timing probes with the original executable and disposable copies of 
 
 The interpreter uses 55 ms per tick and 30 ticks per script second for these commands. Reference frames were sampled every 200–250 ms. These are estimates from one guest configuration.
 
-For motion studies use a separate directory with, for example, `--slots 27 110 --seconds 20`. These two scenes use numbered bitmap files for the ship. The native timing uses an estimated 100 ms per speed unit for that format. The 25-count movement in scene 110 took roughly eight seconds in the reference. The native version now takes 7.5 seconds. The reference machine's load affects these measurements.
+For motion studies use a separate directory with, for example, `--slots 27 110 --seconds 20`. The ship in scene 110 plays three bitmaps for 25 passes at three ticks per bitmap. The first leg takes 12.375 seconds in the native engine. In a muted DOSBox replay the first red ship pixel in the upper sky moved from x=599 to x=487 between 7,703 and 14,625 ms after launch. Native entered the scene directly and moved from x=598 to x=486 between 4,848 and 11,770 ms.
+
+The Musitron comparison uses an isolated start at slot 32. Three walkers each play three animation passes. Repeated poses count toward playback time, while the number of distinct bitmap records determines the fixed-point movement increment. The native test checks the three arrival switches at 2,640, 4,290 and 6,600 ms. The DOSBox instrument colors also differ from the separate Win16 reference used for the scene comparison.
