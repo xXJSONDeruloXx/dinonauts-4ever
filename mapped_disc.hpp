@@ -66,6 +66,9 @@ class MappedDisc
         munmap(const_cast<uint8_t *>(view.data()), view.size());
 #endif
     }
-    Bytes bytes() const { return view; }
+    Bytes bytes() const
+    {
+        return view;
+    }
 };
 } // namespace jeep

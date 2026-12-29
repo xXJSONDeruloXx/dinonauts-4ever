@@ -260,7 +260,19 @@ inline int run(Engine &e, int startPage)
             session.send(e, repeatX, 409);
             repeatAt = e.now + 460;
         }
-        e.render();
+        POINT point{};
+        int mx = -1, my = -1;
+        if (GetCursorPos(&point) && WindowFromPoint(point) == w && ScreenToClient(w, &point))
+        {
+            auto v = viewport(w);
+            if (PtInRect(&v, point))
+            {
+                mx = (point.x - v.left) * 640 / (v.right - v.left);
+                my = (point.y - v.top) * 480 / (v.bottom - v.top);
+                SetCursor(e.pointerAt(mx, my) ? nullptr : wc.hCursor);
+            }
+        }
+        e.render(mx, my);
         sequencer.update(e);
         if (e.page != previous)
         {

@@ -4,9 +4,9 @@
 #endif
 #include <cstdio>
 using namespace jeep;
-void snapshot(Engine &e, const std::filesystem::path &out)
+void snapshot(Engine &e, const std::filesystem::path &out, int x = -1, int y = -1)
 {
-    e.render();
+    e.render(x, y);
     std::ofstream f(out, std::ios::binary);
     f << "P6\n640 480\n255\n";
     for (auto c : e.rgb)
@@ -107,7 +107,15 @@ try
     for (int i = 3; i < argc; ++i)
     {
         int ms = 0, x = 0, y = 0;
-        if (std::sscanf(argv[i], "%d,%d,%d", &ms, &x, &y) == 3)
+        int posAfter = 0;
+        if (std::sscanf(argv[i], "%d@%d,%d:%n", &ms, &x, &y, &posAfter) == 3 && posAfter)
+        {
+            if (ms < e.now || ms > 3600000 || x < 0 || x >= 640 || y < 0 || y >= 480)
+                throw std::runtime_error("invalid pointer capture");
+            e.tick(ms);
+            snapshot(e, argv[i] + posAfter, x, y);
+        }
+        else if (std::sscanf(argv[i], "%d,%d,%d", &ms, &x, &y) == 3)
         {
             if (ms < e.now || ms > 3600000)
                 throw std::runtime_error("click time");

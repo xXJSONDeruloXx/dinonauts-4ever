@@ -65,6 +65,8 @@ struct Rect
 struct Action
 {
     std::string op, arg, pic, snd, fileRange;
+    bool variable = false;
+    int setSpeed = 0;
     int x = 0, y = 0, z = 0, lo = 0, hi = 99999, delay = 0, speed = 1;
     bool chain = false, repeat = false, hold = false, visible = false, flipX = false, flipY = false;
     Words change;
@@ -85,6 +87,7 @@ struct Sprite
     int group, x, y, z, first, last, step, start;
     bool loop, hold, backwards, flipX, flipY;
     int dx = 0, dy = 0, travel = 0;
+    int variableAction = -1;
 };
 struct Event
 {
@@ -108,6 +111,21 @@ struct Engine
         Words args, condition;
     };
     std::vector<Cycle> cycles;
+    struct Mouse
+    {
+        Words condition;
+        std::string bitmap;
+        Rect area;
+        int hotX, hotY;
+    };
+    std::vector<Mouse> pointers;
+    const Mouse *pointerAt(int x, int y) const
+    {
+        for (auto it = pointers.rbegin(); it != pointers.rend(); ++it)
+            if (it->area.contains(x, y) && active(it->condition))
+                return &*it;
+        return nullptr;
+    }
     Words ambient;
     int ambientDelay = 10000, nextAmbient = 0;
     std::mt19937 ambientRng{1995};
@@ -123,8 +141,10 @@ struct Engine
     Image *bg = nullptr;
     Palette palette{};
     int page = -1, now = 0, entered = 0, frameTime = 60;
+    int playbackSpeed = 1;
     std::function<void(const Sample &)> play;
     std::function<void()> silence;
+    std::function<void(int)> onEnter;
     std::string music;
     std::set<std::string> missing;
     Activity activity;
@@ -183,10 +203,16 @@ struct Engine
             int n = int(local.size());
             return n >= number(word(w, 2)) && n <= number(word(w, 3));
         }
-        const auto &flags = word(w, 1) == "global" ? global : local;
+        bool globalScope = word(w, 1) == "global";
         bool yes = true, positive = w[0] == "ifstate";
         for (size_t i = 2; i < w.size(); i++)
         {
+            if (w[i] == "global" || w[i] == "local")
+            {
+                globalScope = w[i] == "global";
+                continue;
+            }
+            const auto &flags = globalScope ? global : local;
             if (aliases.contains(w[i]))
             {
                 for (auto &v : aliases.at(w[i]))
@@ -234,8 +260,11 @@ struct Engine
         if (page >= 0)
             pageFlags[page] = local;
         page = id;
+        if (onEnter)
+            onEnter(page);
         entered = now;
         frameTime = 60;
+        playbackSpeed = 1;
         bg = nullptr;
         music.clear();
         local = pageFlags[id];
@@ -243,6 +272,7 @@ struct Engine
         events.clear();
         sprites.clear();
         cycles.clear();
+        pointers.clear();
         groups.clear();
         palette = {};
         captions.clear();
@@ -320,8 +350,17 @@ struct Engine
                 travel = std::clamp(num(4), 1, 300) * 1000;
                 continue;
             }
-            if (t == "speed" && w.size() > 2 && !groups.empty())
+            if (t == "mouse")
             {
+                if (disc->files.contains(get(1)))
+                    pointers.push_back({cond, get(1), w.size() >= 6 ? rect(2) : Rect{0, 0, 640, 480}, num(6), num(7)});
+                else
+                    missing.insert(get(1));
+                continue;
+            }
+            if (t == "speed" && w.size() >= 2 && !groups.empty())
+            {
+                groups.back().actions.back().setSpeed = std::clamp(num(1), -100, 100);
                 auto &c = groups.back().actions.back().change;
                 c.insert(c.end(), w.begin() + 2, w.end());
                 continue;
@@ -426,8 +465,7 @@ struct Engine
                 auto colon = a.pic.find(':');
                 if (colon != std::string::npos)
                 {
-                    if (colon == 3 && a.pic[1] == '-' && a.pic[0] < a.pic[2] &&
-                        a.pic.find('*', 4) != std::string::npos)
+                    if (colon == 3 && a.pic[1] == '-' && a.pic[0] < a.pic[2] && a.pic.find('*', 4) != std::string::npos)
                         a.fileRange = a.pic;
                     auto c = a.pic.substr(0, 1);
                     a.pic.erase(0, colon + 1);
@@ -466,6 +504,7 @@ struct Engine
                 dx = dy = travel = 0;
                 a.repeat = get(j + 4) == "repeat";
                 a.speed = num(j + 5);
+                a.variable = get(j + 5) == "variable";
                 if (!a.speed)
                     a.speed = 1;
                 a.visible = t == "animate" || t == "anim";
@@ -495,6 +534,32 @@ struct Engine
         }
         refresh();
     }
+    void setPlaybackSpeed(int speed)
+    {
+        if (speed == playbackSpeed || !speed)
+            return;
+        playbackSpeed = speed;
+        for (auto &s : sprites)
+        {
+            if (s.variableAction < 0)
+                continue;
+            int n = s.last - s.first + 1;
+            int k = (now - s.start) / s.step;
+            if (s.loop)
+                k %= n;
+            if (k >= n)
+                continue;
+            // Keep the currently visible frame when switching direction.
+            if ((speed < 0) != s.backwards)
+                k = n - 1 - k;
+            s.backwards = speed < 0;
+            s.step = std::abs(speed) * frameTime;
+            s.start = now - k * s.step;
+            for (auto &event : events)
+                if (event.group == s.group && event.index == -s.variableAction - 1)
+                    event.when = now + (n - k) * s.step;
+        }
+    }
     void execute(int group, int index)
     {
         auto &g = groups.at(group);
@@ -503,6 +568,8 @@ struct Engine
         if (index < 0)
         {
             auto &a = g.actions.at(-index - 1);
+            if (a.setSpeed)
+                setPlaybackSpeed(a.setSpeed);
             changes(a.change);
             if (a.op == "newbg" && disc->files.contains(a.arg))
             {
@@ -570,7 +637,8 @@ struct Engine
                     hi = std::clamp(a.hi, lo, int(im.steps.size()) - 1);
                 // Timed bitmap ranges use a different cadence from MBM sequences.
                 // Approximately 100 ms per speed unit in the two observed departures.
-                int dt = std::min(100, std::abs(a.speed)) * (a.fileRange.empty() ? frameTime : 100);
+                int speed = a.variable ? playbackSpeed : a.speed;
+                int dt = std::min(100, std::abs(speed)) * (a.fileRange.empty() ? frameTime : 100);
                 duration = (hi - lo + 1) * dt;
                 int travel = a.travel;
                 if (!a.fileRange.empty())
@@ -579,7 +647,8 @@ struct Engine
                     duration = travel;
                 std::erase_if(sprites, [&](auto &s) { return s.group == group; });
                 sprites.push_back({&im, group, a.x, a.y, a.z, lo, hi, dt, now, a.repeat,
-                                   a.hold || (lo == hi && !travel), a.speed < 0, a.flipX, a.flipY, a.dx, a.dy, travel});
+                                   a.hold || (lo == hi && !travel), speed < 0, a.flipX, a.flipY, a.dx, a.dy, travel,
+                                   a.variable ? index : -1});
             }
         }
         if (!a.snd.empty() && a.snd != "0")
@@ -703,7 +772,7 @@ struct Engine
                 canvas[(y + j) * 640 + x + i] = uint8_t(c);
             }
     }
-    void render()
+    void render(int mouseX = -1, int mouseY = -1)
     {
         std::fill(canvas.begin(), canvas.end(), 0);
         if (bg)
@@ -750,6 +819,14 @@ struct Engine
                 x += h[0] + 1;
             }
         }
+        if (mouseX >= 0 && mouseY >= 0)
+            if (auto pointer = pointerAt(mouseX, mouseY); pointer && pointer->bitmap != "clear.bbm")
+            {
+                auto &image = disc->image(pointer->bitmap);
+                Sprite cursor{};
+                cursor.img = &image;
+                draw(image.frames.front(), mouseX - pointer->hotX, mouseY - pointer->hotY, &cursor);
+            }
         auto pal = palette;
         for (auto &[c, condition] : cycles)
         {

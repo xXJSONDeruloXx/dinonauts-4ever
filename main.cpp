@@ -117,10 +117,9 @@ try
         for (int i = 6; i < argc; i++)
         {
             Click c{};
-            check(swscanf_s(argv[i], L"%d,%d,%d,%d", &c.t, &c.x, &c.y, &c.hold) >= 3 && c.t >= 0 &&
-                      c.hold >= 0 && c.hold < seconds * 1000 && c.t < seconds * 1000 - c.hold &&
-                      c.x >= 0 && c.x < 640 && c.y >= 0 && c.y < 480 &&
-                      (clicks.empty() || clicks.back().t + clicks.back().hold < c.t),
+            check(swscanf_s(argv[i], L"%d,%d,%d,%d", &c.t, &c.x, &c.y, &c.hold) >= 3 && c.t >= 0 && c.hold >= 0 &&
+                      c.hold < seconds * 1000 && c.t < seconds * 1000 - c.hold && c.x >= 0 && c.x < 640 && c.y >= 0 &&
+                      c.y < 480 && (clicks.empty() || clicks.back().t + clicks.back().hold < c.t),
                   "invalid click");
             clicks.push_back(c);
         }

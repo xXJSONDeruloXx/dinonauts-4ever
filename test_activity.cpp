@@ -123,10 +123,20 @@ try
     }
     enter("pinball");
     tap(550, 438);
-    check(a.shots == 4 && a.firing, "launch");
-    for (int i = 0; i < 80 && a.firing; i++)
+    check(a.shots == 4 && a.firing && a.launching && a.px == 465, "launch lane");
+    Activity fine = a;
+    Activity flipped = a;
+    flipped.click(disc, {}, 418, 375, e.now);
+    flipped.tick(disc, {}, e.now + 200);
+    advance(200);
+    check(a.py == flipped.py && a.vy == flipped.vy, "flipper cannot redirect a distant ball");
+    for (int i = 0; i < 300 && a.firing; i++)
         advance(200);
-    check(!a.firing, "pinball never drains");
+    check(!a.firing && a.score > 0 && a.px > 300 && a.px < 350, "pinball scoring and drain");
+    for (int ms = fine.last + 17; ms < e.now; ms += 17)
+        fine.tick(disc, {}, ms);
+    fine.tick(disc, {}, e.now);
+    check(fine.score == a.score && fine.last == a.last && fine.px == a.px, "pinball simulation cadence");
     enter("slides");
     for (int i = 0; i < 6; ++i)
         tap(44 + i * 93, 50);

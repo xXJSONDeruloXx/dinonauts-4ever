@@ -52,11 +52,13 @@ struct Session
         trial.render();
         auto play = e.play;
         auto silence = e.silence;
+        auto onEnter = e.onEnter;
         if (silence)
             silence();
         e = std::move(trial);
         e.play = play;
         e.silence = silence;
+        e.onEnter = onEnter;
         *this = std::move(temp);
     }
 };

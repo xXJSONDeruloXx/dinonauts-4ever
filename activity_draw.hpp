@@ -216,20 +216,23 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
     {
         sprite("bumpr8c", 9, 8);
         sprite("bumpr8b", 570, 8);
-        sprite("bumpr8a", 488, 420);
+        sprite("bumpr8a", 488, 420, now - launchTime < 150);
         for (int i = 0; i < int(bumpers.size()); ++i)
         {
             auto &b = bumpers[i];
-            sprite("bumpr" + b.id, b.x, b.y, object == i);
+            sprite("bumpr" + b.id, b.x, b.y, object == i || b.flash > now);
         }
-        sprite("bumpr3a", 352, 338);
-        sprite("bumpr3b", 430, 127);
-        sprite("bumpr3c", 307, 436);
+        sprite("bumpr3a", 338, 346, std::min(4, (now - flipTime) / 50));
+        sprite("bumpr3b", 430, 127, launching ? 2 : 0);
+        sprite("bumpr3c", 307, 436, firing ? 0 : 4);
+        if (launching)
+            sprite("bumpr2e", 450, int(py) + 12, 1);
         for (int i = 0; i < shots; ++i)
             sprite("bumpr2f", 356 + i * 24, 443);
         if (firing)
             sprite("bumpr2f", int(px) - 12, int(py) - 12);
-        digits(21, 440, score, 8);
+        if (shots < 5 || score)
+            digits(25, 444, score, 8);
     }
 }
 } // namespace jeep
