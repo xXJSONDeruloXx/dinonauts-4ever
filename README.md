@@ -1,21 +1,75 @@
-# JeepHost
+# JEEP Native · Public preview
 
-## Native archive library
+A work-in-progress C++20 runtime for the 1995 Windows edition of **Dinonauts: Adventures in Space**. Bring your own disc image. The native player reads the game's original scripts, artwork, animations, bitmap font and voices from the ISO. It runs without DOSBox, Windows 3.1 or WINJEEP.EXE.
+
+## DOSBox and native captures
+
+These pairs show the same scenes. Click either image to inspect its original 640×480 pixels. The two runs have independent clocks, so moving objects and palette cycles can differ.
+
+| DOSBox · Windows 3.1 | JEEP Native |
+|:---:|:---:|
+| [![Title screen with black character interiors](docs/dos-title.png)](docs/dos-title.png) | [![Title screen with the character colors restored](docs/native-title.png)](docs/native-title.png) |
+| [![Opening menu with the Windows title bar](docs/dos-menu.png)](docs/dos-menu.png) | [![Opening menu showing the full bottom border](docs/native-menu.png)](docs/native-menu.png) |
+| [![Flight scene with dark windows and engine](docs/dos-space.png)](docs/dos-space.png) | [![Flight scene with colored windows and engine](docs/native-space.png)](docs/native-space.png) |
+| [![Control room with orange viewport](docs/dos-room.png)](docs/dos-room.png) | [![Control room with blue viewport and colored instruments](docs/native-room.png)](docs/native-room.png) |
+| [![Planet map with blue sun](docs/dos-map.png)](docs/dos-map.png) | [![Planet map with yellow sun](docs/native-map.png)](docs/native-map.png) |
+
+The left column uses the bundled DOSBox SVN executable, Windows 3.1 S3 640×480 true-color driver and original game. Capture used windowed surface output with no scaler and mouse locking disabled. The title bar is part of the guest display. Results may differ with other drivers or configurations.
+
+The right column comes straight from the native framebuffer. The renderer reads the background palette and applies the animation files' palette offsets. This recovers colors missing in the DOSBox title and flight captures. The screenshots document this particular comparison. They do not certify every color, transition or animation against period hardware.
+
+## Try the Windows build
+
+    build\jeep-native.exe "D:\path\to\DINONAUTS.iso"
+
+Click the original hotspots. Hold the crane arrows to move continuously. The player keeps the 4:3 aspect ratio and uses Windows audio for the disc's voices, effects and General MIDI tracks. The MIDI sequencer uses a temporary file during playback.
+
+| Key | Action |
+|---|---|
+| F5 / F9 | Save / load a native input replay in `%LOCALAPPDATA%\JeepNative\quick.save` |
+| Escape | Quit |
+| Home / M | Jump to the opening / map for development |
+| Left or Backspace / Right | Previous / next master entry |
+
+## What works
+
+The automated journey starts at boot and uses 111 timed clicks to visit all seven planets, repair the machine, reach the credits and return to the map. It visits 105 distinct entries and verifies that reloading the recorded inputs restores the same final frame and script flags. This covers one route. The separate activity tests exercise tile swaps, keyboard recording and playback, the crane, pinball, the clock, scaling, gravity changes and the slideshow.
+
+**Known differences.** Pinball physics and scoring, crane objectives, scaling and some movement sequences remain approximate. Dialogue, music timing, palette cycles and transitions need more comparison. One frame in `cityclk1.mbm` contains an overlong run that the decoder clips. Quick saves depend on the runtime version, the disc and the system clock. In-progress sounds may restart or be skipped on load. The player does not import original saves.
+
+## Headless native testing
+
+These commands run without a virtual desktop or graphics driver. The audit enters each scripted slot and renders at zero and four seconds. Repeated entries in the master list count separately. Activity slots are reported separately.
+
+    build/jeep-native disc.iso --verify
+    build/jeep-native disc.iso --audit
+    build/jeep-native disc.iso --exercise
+    build/jeep-journey disc.iso
+    build/test_activity disc.iso
+    build/jeep-native disc.iso boot.sct 32000:title.ppm 34000,446,446 36500:menu.ppm 38000,446,350 43000:space.ppm 67000,595,447 70000:room.ppm 118000,595,447 122000:map.ppm
+
+Each argument after the starting page is an elapsed time in milliseconds followed by a colon and output path, or a comma and the two click coordinates. Events are processed in order. JSON lines on standard output report the zero-based page, sprite count, pending events and unresolved references.
+
+The exercise run also tries hotspot centers from fresh scene states. On the tested disc it loaded all 149 entries including 16 activity slots and tried 779 actions with no unresolved references. This checks resource resolution and dispatch. A successful click can still produce the wrong behavior.
+
+## Build and test
 
 The C++20 reader runs independently of the Windows launcher. Build with a 64-bit compiler on Windows or Linux.
 
-    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DJEEP_DISC="/absolute/path/to/disc.iso"
     cmake --build build
     ctest --test-dir build --output-on-failure
     build/jeep-inspect path/to/disc.iso
+
+The interactive player requires Windows. Both Windows and Linux support the headless commands. Omitting JEEP_DISC runs only the synthetic archive test under CTest. Keep the build directory and disc out of Git.
 
 Pass a single BAG or a 2048-byte-sector ISO 9660 image up to 1 GiB. The inspector validates archive tables and emits JSON totals without writing any assets. Only root-level BAG files are scanned. Multi-extent and interleaved records are unsupported. Entry spans borrow the original input buffer. Keep that buffer alive while using them. Structural validation does not check payload integrity or execute scripts.
 
 ## Original-engine reference
 
-Windows x64 launcher and private-desktop regression runner for an original Win16 JEEP installation. The original engine runs under [WineVDM 0.9.0](https://github.com/otya128/winevdm/releases/tag/v0.9.0). This repository contains no game files, WineVDM binaries, or game logic.
+The separate Windows x64 reference harness runs the original engine under [WineVDM 0.9.0](https://github.com/otya128/winevdm/releases/tag/v0.9.0) or a local DOSBox installation. No game archives, disc images or third-party executables are included. The PNGs above are documentation captures.
 
-## Setup
+### Setup
 
 Use a Windows developer prompt with MSVC, Windows SDK, CMake and Ninja.
 
@@ -25,13 +79,13 @@ Use a Windows developer prompt with MSVC, Windows SDK, CMake and Ninja.
 
 Extract the portable WineVDM release to a local folder. Use your own trusted game disc extracted to a short local path, preserving its subdirectories. Copy the installed game directory containing JEEP.INI, SYSTEM.BAG, GOTOMAP.BAG and GOTOACT.BAG to a separate writable profile. In that copy set datapath to the absolute disc directory with a trailing backslash. The tested profile uses general_midi for musicdevice. Use a separate test profile and WineVDM directory for simultaneous play and testing.
 
-## Run
+### Run the original
 
     build\jeep.exe C:\vdm\otvdmw.exe C:\disc\WINJEEP.EXE C:\profile
 
 The host requests 256-color compatibility for the child and adjusts the game client to 640×480. Set JEEP_DEFAULT_COLOR=1 to compare with ordinary Windows color handling.
 
-## Headless testing
+### Headless reference testing
 
 Run from a logged-in Windows session. No screen interaction, administrator access or desktop switching is needed. A private desktop separates the windows and input. It does not isolate filesystem changes or audio. Only run trusted programs. Test processes are terminated after the deadline, so use disposable profiles.
 
@@ -40,10 +94,21 @@ Run from a logged-in Windows session. No screen interaction, administrator acces
 
 The first command runs a 50-second startup test. The second rechecks the JSONL log without launching the game. JSON on stdout reports checks. Exit 0 indicates a pass, 1 a failed assertion, 2 a runner error. Python 3.10+ uses only the standard library. Keep run directories private. Expect about 60 MiB per run.
 
-For custom runs supply a fresh output directory, duration in seconds (1–600) and optional clicks in strictly increasing milliseconds with client coordinates.
+For custom runs supply a fresh output directory, duration in seconds (1–600) and optional clicks in strictly increasing milliseconds with client coordinates. A fourth comma-separated number holds the mouse button for that many milliseconds.
 
     build\jeep.exe C:\vdm\otvdmw.exe C:\disc\WINJEEP.EXE C:\profile C:\runs\new02 60 34000,446,446 38000,446,350
+    build\jeep.exe C:\dos\DOSBox.exe C:\dos\test.conf C:\dos C:\runs\dos01 162 42000,446,446 47000,380,305 78000,457,468 86000,457,475 145000,457,475
+    build\jeep.exe build\jeep-native.exe C:\disc.iso C:\runs C:\runs\native01 56 34000,446,446 38000,446,350 47000,595,447 52000,595,447
 
 The native runner emits JSONL to stdout and captures one BMP per second. Each frame records elapsed milliseconds, distinct RGB count, pure black pixel count, and a non-cryptographic fingerprint. Input events report dispatch only. Check subsequent frames for the effect. The native exit code tests basic capture and dispatch. Use the Python checker for scene heuristics.
 
 These thresholds were calibrated on one 1995 Windows copy. Timings can vary. The checks detect common startup regressions, not fidelity to a reference engine. They do not verify audio, later navigation, minigames, saves or completion.
+
+### Compare scene rendering
+
+    python capture_scenes.py build\jeep.exe C:\vdm\otvdmw.exe C:\disc\WINJEEP.EXE C:\profile C:\runs\matrix
+    build\jeep-compare C:\disc.iso C:\runs\matrix > comparison.csv
+
+The Python tool swaps each target scene into the starting slot of a disposable SYSTEM.BAG and runs the Windows original under WineVDM for four seconds. Add `--slots 2 14` for a quick title and map capture. The comparator expects a complete run and returns a failure for missing or invalid captures.
+
+For each of 115 distinct scene scripts, the comparator takes the last original capture and checks every pixel against native frames at 100 ms intervals from 0 to 4.5 seconds or until the scene changes. On the tested copy the best frame per scene averaged **98.63% exact RGB agreement** across 640×480 pixels. Static backgrounds can dominate this number. The test excludes activities and routing scripts, allows different animation phases and measures neither gameplay nor audio. The five DOSBox examples above come from a separate continuous run.
