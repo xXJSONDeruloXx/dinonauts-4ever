@@ -13,6 +13,18 @@ try
         return 2;
     Disc disc(argv[1]);
     Engine e(disc);
+    e.load(e.labels.at("trvyscrb.sct"));
+    e.tick(0);
+    auto ship = std::find_if(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 7500; });
+    check(ship != e.sprites.end() && ship->last - ship->first == 2, "ship animation sequence");
+    check(disc.image("cubicon/shiplv1.bbm").frames.size() == 1, "static frame isolation");
+    e.tick(8000);
+    check(std::any_of(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 2400; }),
+          "ship second movement");
+    e.load(e.labels.at("cubelea3.sct"));
+    e.tick(e.now + 3000);
+    check(std::any_of(e.sprites.begin(), e.sprites.end(), [](auto &s) { return s.travel == 9900; }),
+          "Cubicon departure");
     int count = 0;
     e.play = [&](const Sample &s) {
         check(s.rate >= 4000 && !s.pcm.empty(), "empty voice");

@@ -1,5 +1,6 @@
 #pragma once
 #include "archive.hpp"
+#include "mapped_disc.hpp"
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -206,20 +207,13 @@ struct Sample
 };
 struct Disc
 {
-    std::vector<uint8_t> data;
+    MappedDisc data;
     std::map<std::string, Bytes> files;
     std::map<std::string, Image> images;
     std::map<std::string, Sample> samples;
-    explicit Disc(const std::filesystem::path &path)
+    explicit Disc(const std::filesystem::path &path) : data(path)
     {
-        std::ifstream f(path, std::ios::binary | std::ios::ate);
-        auto n = f.tellg();
-        if (n <= 0 || n > 1024 * 1024 * 1024)
-            throw std::runtime_error("cannot read ISO");
-        data.resize(size_t(n));
-        if (!f.seekg(0).read((char *)data.data(), n))
-            throw std::runtime_error("short read");
-        for (auto &file : iso_root(data, true))
+        for (auto &file : iso_root(data.bytes(), true))
         {
             if (file.name.ends_with(".bag"))
                 for (auto &e : bag(file.bytes))
@@ -232,6 +226,30 @@ struct Disc
     Image &image(const std::string &name)
     {
         return images.try_emplace(name, files.at(name)).first->second;
+    }
+    // A JEEP file range is one timeline spanning multiple numbered bitmaps.
+    // Cache it separately so a later reference to the first file stays static.
+    Image &animation(const std::string &first, const std::string &range)
+    {
+        if (range.empty())
+            return image(first);
+        if (auto cached = images.find(range); cached != images.end())
+            return cached->second;
+        Image combined = image(first);
+        auto pattern = range.substr(4);
+        auto star = pattern.find('*');
+        for (int c = range[0] + 1; c <= range[2]; ++c)
+        {
+            pattern.at(star) = char(c);
+            const auto &next = image(pattern);
+            if (combined.pal != next.pal)
+                throw std::runtime_error("inconsistent animation palette");
+            int base = int(combined.frames.size());
+            combined.frames.insert(combined.frames.end(), next.frames.begin(), next.frames.end());
+            for (auto step : next.steps)
+                combined.steps.push_back({base + step.id, step.x, step.y});
+        }
+        return images.emplace(range, std::move(combined)).first->second;
     }
     Sample &sound(const std::string &name)
     {

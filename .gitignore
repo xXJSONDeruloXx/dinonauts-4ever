@@ -9,6 +9,7 @@
 !inspect.cpp
 !test_archive.cpp
 !media.hpp
+!mapped_disc.hpp
 !native.cpp
 !engine.hpp
 !player.hpp

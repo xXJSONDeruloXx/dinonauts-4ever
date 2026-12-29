@@ -26,7 +26,10 @@ def main():
     for key in ("host", "otvdmw", "winjeep", "profile", "out"):
         parser.add_argument(key, type=lambda path: Path(path).resolve())
     parser.add_argument("--slots", nargs="+", type=int)
+    parser.add_argument("--seconds", type=int, default=4)
     args = parser.parse_args()
+    if not 4 <= args.seconds <= 600:
+        parser.error("--seconds must be between 4 and 600")
     data = (args.profile / "SYSTEM.BAG").read_bytes()
     pos, length, lines, total = master_script(data)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -52,8 +55,8 @@ def main():
             reordered[5], reordered[i + 5] = reordered[i + 5], reordered[5]
             (profile / "SYSTEM.BAG").write_bytes(data[:pos] + b"\r\n".join(reordered) + data[pos + length:])
             print(i, target.decode("ascii"), flush=True)
-            result = subprocess.run([args.host, args.otvdmw, args.winjeep, profile, out, "4"],
-                                    capture_output=True, timeout=20)
+            result = subprocess.run([args.host, args.otvdmw, args.winjeep, profile, out, str(args.seconds)],
+                                    capture_output=True, timeout=args.seconds + 16)
             if out.is_dir():
                 (out / "capture.jsonl").write_bytes(result.stdout)
             if result.returncode or not any(int(p.stem) >= 2000 for p in out.glob("*.bmp")):

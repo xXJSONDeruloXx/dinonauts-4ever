@@ -64,7 +64,7 @@ struct Rect
 };
 struct Action
 {
-    std::string op, arg, pic, snd;
+    std::string op, arg, pic, snd, fileRange;
     int x = 0, y = 0, z = 0, lo = 0, hi = 99999, delay = 0, speed = 1;
     bool chain = false, repeat = false, hold = false, visible = false, flipX = false, flipY = false;
     Words change;
@@ -218,7 +218,7 @@ struct Engine
                 auto &a = g.actions.front();
                 if (disc->files.contains(a.pic))
                 {
-                    auto &im = disc->image(a.pic);
+                    auto &im = disc->animation(a.pic, a.fileRange);
                     int k = std::clamp(a.lo, 0, int(im.steps.size()) - 1);
                     sprites.push_back({&im, i, a.x, a.y, a.z, k, k, 1, now, false, true, false, a.flipX, a.flipY});
                 }
@@ -426,6 +426,9 @@ struct Engine
                 auto colon = a.pic.find(':');
                 if (colon != std::string::npos)
                 {
+                    if (colon == 3 && a.pic[1] == '-' && a.pic[0] < a.pic[2] &&
+                        a.pic.find('*', 4) != std::string::npos)
+                        a.fileRange = a.pic;
                     auto c = a.pic.substr(0, 1);
                     a.pic.erase(0, colon + 1);
                     auto star = a.pic.find('*');
@@ -562,12 +565,16 @@ struct Engine
                 missing.insert(a.pic);
             else
             {
-                auto &im = disc->image(a.pic);
+                auto &im = disc->animation(a.pic, a.fileRange);
                 int lo = std::clamp(a.lo, 0, int(im.steps.size()) - 1),
                     hi = std::clamp(a.hi, lo, int(im.steps.size()) - 1);
-                int dt = std::min(100, std::abs(a.speed)) * frameTime;
+                // Timed bitmap ranges use a different cadence from MBM sequences.
+                // Approximately 100 ms per speed unit in the two observed departures.
+                int dt = std::min(100, std::abs(a.speed)) * (a.fileRange.empty() ? frameTime : 100);
                 duration = (hi - lo + 1) * dt;
                 int travel = a.travel;
+                if (!a.fileRange.empty())
+                    travel = (travel / 1000) * dt;
                 if (travel)
                     duration = travel;
                 std::erase_if(sprites, [&](auto &s) { return s.group == group; });
