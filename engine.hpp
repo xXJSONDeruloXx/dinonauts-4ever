@@ -770,23 +770,7 @@ struct Engine
                 if (sprite && (c >= 16 || sprite->img->pal[c] != palette[c]))
                 {
                     if (lookup[c] < 0)
-                    {
-                        int best = 200000;
-                        for (int m = 0; m < 16; m++)
-                        {
-                            int error = 0;
-                            for (int shift : {0, 8, 16})
-                            {
-                                int diff = int((sprite->img->pal[c] >> shift) & 255) - int((palette[m] >> shift) & 255);
-                                error += diff * diff;
-                            }
-                            if (error < best)
-                            {
-                                best = error;
-                                lookup[c] = m;
-                            }
-                        }
-                    }
+                        lookup[c] = nearestInk(palette, sprite->img->pal[c]);
                     c = lookup[c];
                 }
                 canvas[(y + j) * 640 + x + i] = uint8_t(c);
@@ -860,7 +844,7 @@ struct Engine
         for (size_t i = 0; i < canvas.size(); ++i)
             rgb[i] = pal[canvas[i]];
         if (!activity.name.empty())
-            activity.draw(*disc, rgb, now);
+            activity.draw(*disc, rgb, now, pal);
     }
 };
 } // namespace jeep

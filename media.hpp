@@ -9,6 +9,25 @@
 namespace jeep
 {
 using Palette = std::array<uint32_t, 256>;
+inline int nearestInk(const Palette &palette, uint32_t color)
+{
+    int best = 200000, ink = 0;
+    for (int m = 0; m < 16; ++m)
+    {
+        int error = 0;
+        for (int shift : {0, 8, 16})
+        {
+            int diff = int((color >> shift) & 255) - int((palette[m] >> shift) & 255);
+            error += diff * diff;
+        }
+        if (error < best)
+        {
+            best = error;
+            ink = m;
+        }
+    }
+    return ink;
+}
 inline int be(Bytes b, size_t p)
 {
     auto a = slice(b, p, 2);

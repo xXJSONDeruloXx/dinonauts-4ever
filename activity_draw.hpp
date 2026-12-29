@@ -2,14 +2,21 @@
 #include "activity.hpp"
 namespace jeep
 {
-inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
+inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const Palette &palette)
 {
+    auto remap = [&](const Image &img) {
+        Palette colors = img.pal;
+        for (int i = 0; i < 16; ++i)
+            colors[i] = palette[nearestInk(palette, colors[i])];
+        return colors;
+    };
     auto dot = [&](int x, int y, uint32_t color) {
         if (x >= 0 && x < 640 && y >= 0 && y < 480)
             rgb[y * 640 + x] = color;
     };
     auto sprite = [&](std::string id, int x, int y, int frame = 0, int width = 0, int height = 0) {
         auto &img = d.image(id + ".mbm");
+        auto colors = remap(img);
         auto &f = img.frames.at(frame % img.frames.size());
         if (!width)
             width = f.w;
@@ -20,7 +27,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
             {
                 auto c = f.pixels[(j * f.h / height) * f.w + i * f.w / width];
                 if (c != f.mask)
-                    dot(x + i, y + j, img.pal[c]);
+                    dot(x + i, y + j, colors[c]);
             }
     };
     auto box = [&](int x, int y, int w, int h) {
@@ -45,12 +52,15 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
     if (name != "pinball")
     {
         bool high = name == "music";
-        sprite("music1d", high ? 0 : 10, high ? 40 : 400);
-        sprite("music1f", high ? 575 : 570, high ? 36 : 400);
+        bool wide = name == "crane" || name == "puzzle";
+        bool inset = name == "scaler" || name == "turvy";
+        sprite("music1d", high ? 0 : wide ? 12 : inset ? 8 : 10, high ? 40 : 400);
+        sprite("music1f", high ? 575 : wide ? 574 : 570, high ? 36 : 400);
     }
     if (name == "puzzle")
     {
         auto &img = d.image("puzzle" + std::to_string(choice + 6) + ".mbm");
+        auto colors = remap(img);
         int k = solved < 0 ? 0 : ((now - solved) / 125) % img.frames.size();
         auto &f = img.frames.at(k);
         for (int j = 0; j < 300; ++j)
@@ -64,7 +74,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
                     u = i;
                     v = j;
                 }
-                dot(170 + i, 8 + j, img.pal[f.pixels.at(v * f.w + u)]);
+                dot(170 + i, 8 + j, colors[f.pixels.at(v * f.w + u)]);
             }
         if (selected >= 0)
             box(170 + (selected % grid) * 304 / grid, 8 + (selected / grid) * 300 / grid, 304 / grid, 300 / grid);
@@ -111,16 +121,16 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
         sprite("clock7e", 290, 358);
         sprite("clock7f", 339, 45, m >= 720);
         sprite("clock9a", 285, 410, alarm);
-        sprite("clock9b", 192, 424, dial);
-        digits(267, 45, m / 60 % 12, 2);
-        digits(303, 45, m % 60, 2);
-        for (int y : {49, 57})
-            for (int i = 0; i < 4; ++i)
-                dot(298 + i % 2, y + i / 2, 0xffffff);
-        if (face)
+        sprite("clock9b", 190, 425, (dial + 3) % 4);
+        int hour = (m / 60 + 11) % 12 + 1;
+        sprite("bumpr6", 267, 45, hour / 10);
+        sprite("bumpr6", 279, 45, hour % 10);
+        sprite("bumpr6", 291, 45, 10);
+        sprite("bumpr6", 303, 45, m % 60 / 10);
+        sprite("bumpr6", 315, 45, m % 10);
         {
             auto fill = rgb[200 * 640 + 235];
-            constexpr uint32_t colors[] = {0, 0x57ff57, 0x478bfb, 0xc447ff};
+            constexpr uint32_t colors[] = {0xef6300, 0x57ff57, 0x478bfb, 0xc447ff};
             for (int y = 92; y < 340; ++y)
                 for (int x = 195; x < 444; ++x)
                     if (rgb[y * 640 + x] == fill)
@@ -137,6 +147,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
         auto hand = [&](const std::string &id, int position) {
             int index = position % 30;
             auto &im = d.image(id + ".mbm");
+            auto colors = remap(im);
             auto &f = im.frames.at(index <= 15 ? index : 30 - index);
             for (int j = 0; j < f.h; ++j)
                 for (int i = 0; i < f.w; ++i)
@@ -144,7 +155,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
                     auto color = f.pixels[j * f.w + i];
                     if (color != f.mask)
                         dot(319 + (position > 30 ? -1 : 1) * (i - f.x),
-                            216 + (position > 15 && position <= 45 ? -1 : 1) * (j - f.y), im.pal[color]);
+                            216 + (position > 15 && position <= 45 ? -1 : 1) * (j - f.y), colors[color]);
                 }
         };
         hand("clock8", clockRate == 1 ? (now - clockStart) / 1000 % 60 : 0);
@@ -157,7 +168,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
         {
             std::string id = std::array<std::string, 3>{"guitar", "drum", "trumpet"}[i];
             if (instrument == i)
-                sprite(id, 62, 17, now - press < 300 ? 1 : 0);
+                sprite(id, 60, 16, now - press < 300 ? 1 : 0);
             else if ((instrument != 2 && i == 2) || (instrument == 2 && i == 0))
                 sprite(id, 278, 55, 0, 85, 50);
             else
@@ -199,7 +210,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
         sprite("slides1a", 127, 314);
         sprite("slides1b", 468, 359);
         sprite("slides2", 151, 373, slideSpeed);
-        sprite("slides3", 200, 331, track);
+        sprite("slides3", 201, 331, track);
     }
     else if (name == "crane")
     {
@@ -263,15 +274,15 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
     }
     else if (name == "pinball")
     {
-        sprite("bumpr8c", 9, 8);
-        sprite("bumpr8b", 570, 8);
+        sprite("bumpr8c", 8, 10);
+        sprite("bumpr8b", 568, 10);
         sprite("bumpr8a", 488, 420, now - launchTime < 150);
         for (int i = 0; i < int(bumpers.size()); ++i)
         {
             auto &b = bumpers[i];
             sprite("bumpr" + b.id, b.x, b.y, object == i || b.flash > now);
         }
-        sprite("bumpr3a", 338, 346, std::min(4, (now - flipTime) / 50));
+        sprite("bumpr3a", 338, 345, std::min(4, (now - flipTime) / 50));
         sprite("bumpr3b", 430, 127, launching ? 2 : 0);
         sprite("bumpr3c", 307, 436, firing ? 0 : 4);
         if (launching)

@@ -13,7 +13,7 @@ struct Activity
     std::string name;
     int since = 0, last = 0, press = 0;
     std::mt19937 rng{1995};
-    int grid = 2, choice = 0, selected = -1, hint = 0, solved = -1;
+    int grid = 1, choice = 0, selected = -1, hint = 0, solved = -1;
     std::array<int, 16> tiles{};
     int animal = 0, side = 0, level = 0, dir = 0, previousDir = 0, turn = -1;
     int scaleSound = -10000, scalePress = -10000;
@@ -75,8 +75,11 @@ struct Activity
     std::vector<Bumper> bumpers;
     void scramble()
     {
+        hint = 0;
         selected = solved = -1;
         std::iota(tiles.begin(), tiles.end(), 0);
+        if (grid == 1)
+            return;
         std::shuffle(tiles.begin(), tiles.begin() + grid * grid, rng);
         if (std::is_sorted(tiles.begin(), tiles.begin() + grid * grid))
             std::swap(tiles[0], tiles[1]);
@@ -167,6 +170,7 @@ struct Activity
             if (in(495, 40, 100, 100))
             {
                 choice = (choice + 1) % 3;
+                grid = 1;
                 scramble();
                 sound(d, play, "popup");
             }
@@ -175,7 +179,7 @@ struct Activity
                 hint = now + 2000;
                 sound(d, play, "hint");
             }
-            if (in(170, 8, 304, 300) && solved < 0)
+            if (grid > 1 && in(170, 8, 304, 300) && solved < 0)
             {
                 int i = (x - 170) * grid / 304 + grid * ((y - 8) * grid / 300);
                 if (selected < 0)
@@ -645,6 +649,6 @@ struct Activity
             }
         }
     }
-    void draw(Disc &d, std::vector<uint32_t> &rgb, int now);
+    void draw(Disc &d, std::vector<uint32_t> &rgb, int now, const Palette &palette);
 };
 } // namespace jeep

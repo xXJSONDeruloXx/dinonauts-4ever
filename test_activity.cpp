@@ -80,6 +80,11 @@ try
         advance(100);
     };
     enter("puzzle");
+    tap(212, 32);
+    check(a.grid == 1 && a.tiles[0] == 0 && a.selected < 0, "intact puzzle preview");
+    for (auto color : e.rgb)
+        check(std::find(e.palette.begin(), e.palette.begin() + 16, color) != e.palette.begin() + 16,
+              "puzzle sprite outside scene palette");
     for (int n = 2; n <= 4; ++n)
     {
         tap(112, 65 + (n - 2) * 90);
@@ -95,6 +100,8 @@ try
         check(a.solved >= 0, "could not solve puzzle");
         advance(400);
     }
+    tap(518, 65);
+    check(a.choice == 1 && a.grid == 1 && a.solved < 0 && a.selected < 0, "new picture preview");
     enter("music");
     tap(538, 198);
     tap(22, 398);
