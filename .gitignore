@@ -1,0 +1,7 @@
+*
+!.gitignore
+!CMakeLists.txt
+!main.cpp
+!smoke.py
+!README.md
+!test_smoke.py

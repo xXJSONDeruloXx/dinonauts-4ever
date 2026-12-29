@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(JeepHost LANGUAGES CXX)
+add_executable(jeep main.cpp)
+target_compile_features(jeep PRIVATE cxx_std_20)
+target_compile_definitions(jeep PRIVATE UNICODE _UNICODE NOMINMAX)
+target_link_libraries(jeep PRIVATE user32 gdi32)
