@@ -115,9 +115,45 @@ struct Engine
     std::vector<Event> events;
     struct Cycle
     {
-        Words args, condition;
+        int period;
+        Words condition;
+        std::vector<uint8_t> slots;
+        int previous = 0;
+        size_t phase = 0;
     };
     std::vector<Cycle> cycles;
+    std::array<uint8_t, 256> inkOrder{};
+    int paletteTick = 0;
+    void advancePalette(int target)
+    {
+        if (cycles.empty())
+            return;
+        // Sample the original integer clock on the guest's 55 ms ticks.
+        // Cycles share slots. Overlapping rotations run in script order.
+        while (paletteTick + 55 <= target - entered)
+        {
+            paletteTick += 55;
+            int units = int(int64_t(paletteTick) * 10 / 167);
+            for (auto &cycle : cycles)
+            {
+                bool enabled = active(cycle.condition);
+                if (enabled && units - cycle.previous < cycle.period)
+                    continue;
+                if (!enabled && !cycle.phase)
+                    continue;
+                cycle.previous = units;
+                auto &slots = cycle.slots;
+                do
+                {
+                    auto first = inkOrder[slots.front()];
+                    for (size_t i = 1; i < slots.size(); ++i)
+                        inkOrder[slots[i - 1]] = inkOrder[slots[i]];
+                    inkOrder[slots.back()] = first;
+                    cycle.phase = (cycle.phase + 1) % slots.size();
+                } while (!enabled && cycle.phase);
+            }
+        }
+    }
     struct Mouse
     {
         Words condition;
@@ -283,6 +319,8 @@ struct Engine
         events.clear();
         sprites.clear();
         cycles.clear();
+        paletteTick = 0;
+        std::iota(inkOrder.begin(), inkOrder.end(), 0);
         pointers.clear();
         groups.clear();
         palette = {};
@@ -396,11 +434,16 @@ struct Engine
                 frameTime = std::max(1, 1000 / num(1));
             if (t == "xtra_color" && num(1) >= 0 && num(1) < 256)
             {
-                auto channel = [&](int i) { return std::clamp(num(i) * 4, 0, 255); };
+                auto channel = [&](int i) { return std::clamp(num(i), 0, 63) * 255 / 64; };
                 palette[num(1)] = (channel(2) << 16) | (channel(3) << 8) | channel(4);
             }
             if (t == "color_cycle" && w.size() > 3)
-                cycles.push_back({w, cond});
+            {
+                Cycle cycle{std::max(1, num(1)), cond, {}};
+                for (size_t i = 2; i < w.size(); ++i)
+                    cycle.slots.push_back(uint8_t(number(w[i])));
+                cycles.push_back(std::move(cycle));
+            }
             if (t == "switch" && w.size() > 2 && number(w[2], -1) < 0)
                 aliases[w[1]] = Words(w.begin() + 2, w.end());
             if (t == "ifstate" || t == "ifnotstate" || t == "endif")
@@ -709,6 +752,7 @@ struct Engine
             }
             if (it == events.end() || it->when > target)
             {
+                advancePalette(target);
                 now = target;
                 if (!activity.name.empty())
                 {
@@ -719,6 +763,7 @@ struct Engine
             }
             Event e = *it;
             events.erase(it);
+            advancePalette(e.when);
             now = e.when;
             execute(e.group, e.index);
         }
@@ -832,15 +877,9 @@ struct Engine
                 draw(image.frames.front(), mouseX - pointer->hotX, mouseY - pointer->hotY, &cursor);
             }
         auto pal = palette;
-        for (auto &[c, condition] : cycles)
-        {
-            if (!active(condition))
-                continue;
-            int n = int(c.size()) - 2;
-            int shift = ((now - entered) / (std::max(1, number(c[1])) * 16)) % n;
-            for (int i = 0; i < n; ++i)
-                pal[number(c[2 + i]) & 255] = palette[number(c[2 + (i + shift) % n]) & 255];
-        }
+        if (!cycles.empty())
+            for (size_t i = 0; i < pal.size(); ++i)
+                pal[i] = palette[inkOrder[i]];
         for (size_t i = 0; i < canvas.size(); ++i)
             rgb[i] = pal[canvas[i]];
         if (!activity.name.empty())

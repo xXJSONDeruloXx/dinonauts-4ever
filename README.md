@@ -154,7 +154,7 @@ These thresholds were calibrated on one 1995 Windows copy. Timings can vary. The
 
 The Python tool swaps each target scene into the starting slot of a disposable SYSTEM.BAG and runs the Windows original under WineVDM for four seconds. Add `--slots 2 14` for a quick title and map capture. The comparator expects a complete run and returns a failure for missing or invalid captures.
 
-For each of 115 distinct scene scripts, the comparator takes the last original capture and checks every pixel against native frames at 100 ms intervals from 0 to 4.5 seconds or until the scene changes. On the tested copy the best frame per scene averaged **98.66% exact RGB agreement** across 640×480 pixels. Static backgrounds can dominate this number. The test excludes activities and routing scripts, allows different animation phases and measures neither gameplay nor audio. The five DOSBox examples above come from a separate continuous run.
+For each of 115 distinct scene scripts, the comparator takes the last original capture and checks every pixel against native frames at 100 ms intervals from 0 to 4.5 seconds or until the scene changes. On the tested copy the best frame per scene averaged **98.71% exact RGB agreement** across 640×480 pixels. Static backgrounds can dominate this number. The test excludes activities and routing scripts, allows different animation phases and measures neither gameplay nor audio. The five DOSBox examples above come from a separate continuous run.
 
 ### Script timing
 

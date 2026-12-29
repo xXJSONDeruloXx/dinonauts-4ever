@@ -26,6 +26,26 @@ try
         check(!city.clipped && (city.recoveredRows == 2 || !city.recoveredRows), "city clock alignment");
     }
     Engine e(disc);
+    {
+        Engine colors(disc);
+        colors.load(colors.labels.at("chronos1.sct"));
+        check(colors.palette[16] == 0xfbfbfb && colors.palette[17] == 0xfb00fb, "extra color precision");
+        colors.tick(165);
+        check(colors.inkOrder[13] == 13, "palette clock rounds down");
+        colors.tick(220);
+        check(colors.inkOrder[13] == 16 && colors.inkOrder[19] == 13, "first palette rotation");
+        colors.tick(440);
+        check(colors.inkOrder[13] == 17, "second palette rotation");
+        colors.load(colors.labels.at("trvyscrb.sct"));
+        colors.tick(660);
+        check(colors.inkOrder[14] == 26 && colors.inkOrder[12] == 20 && colors.inkOrder[17] == 12,
+              "overlapping cycles share palette entries");
+        auto stepped = colors;
+        colors.tick(8888);
+        for (int t = 661; t <= 8888; ++t)
+            stepped.tick(t);
+        check(colors.inkOrder == stepped.inkOrder, "palette independent of render rate");
+    }
     check(scriptDelay(3, true) == 4950 && scriptDelay(60, false) == 3300, "script timer units");
     {
         Engine dialogue(disc);
