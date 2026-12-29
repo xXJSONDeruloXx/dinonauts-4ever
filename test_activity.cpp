@@ -12,6 +12,19 @@ try
     if (argc != 2)
         return 2;
     Disc disc(argv[1]);
+    {
+        // Six 4-pixel rows. One erroneous run is 6 pixels wide.
+        Frame damaged{4, 6, 0, 0, 255, std::vector<uint8_t>(24, 1)};
+        Frame clean{4, 6, 0, 0, 255, std::vector<uint8_t>(24, 2)};
+        std::vector<uint8_t> body{253, 1, 251, 9, 253, 3, 253, 4, 253, 5, 253, 6};
+        check(Image::recover(damaged, clean, body) == 1, "row alignment recovery");
+        for (int i = 0; i < 24; ++i)
+            check(damaged.pixels[i] == 1 + i / 4, "damaged row isolation");
+        clean.x = 1;
+        check(!Image::recover(damaged, clean, body), "unrelated replacement frame");
+        auto &city = disc.image("chronos/cityclk1.mbm");
+        check(!city.clipped && (city.recoveredRows == 2 || !city.recoveredRows), "city clock alignment");
+    }
     Engine e(disc);
     e.load(e.labels.at("trvyscrb.sct"));
     e.tick(0);

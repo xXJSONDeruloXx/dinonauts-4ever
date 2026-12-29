@@ -40,7 +40,7 @@ The extended run enters **148 of 149 master entries** through gameplay, includin
 
 The separate activity tests exercise tile swaps, keyboard recording and playback, crane stacking, pinball collisions, clock controls, scaling, gravity changes and slideshow soundtracks. On the repair screen, each tool and part has a cursor with its own pickup point.
 
-**Known differences.** Pinball physics and scoring, crane objectives, clock alarms, scaling and some movement sequences remain approximate. Dialogue, music timing, palette cycles and transitions need more comparison. One frame in `cityclk1.mbm` contains an overlong run that the decoder clips. Quick saves depend on the runtime version and the disc. New saves preserve the clock's starting minute. In-progress sounds may restart or be skipped on load. The player does not import original saves.
+**Known differences.** Pinball physics and scoring, crane objectives, clock alarms, scaling and some movement sequences remain approximate. Dialogue, music timing, palette cycles and transitions need more comparison. On the tested disc the decoder substitutes two damaged rows in one `cityclk1.mbm` frame from the next frame and realigns the remaining original rows. The ISO stays read-only. Quick saves depend on the runtime version and the disc. New saves preserve the clock's starting minute. In-progress sounds may restart or be skipped on load. The player does not import original saves.
 
 ## Headless native testing
 

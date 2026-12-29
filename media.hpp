@@ -33,16 +33,69 @@ struct Step
 };
 struct Image
 {
-    unsigned clipped = 0;
+    unsigned clipped = 0, recoveredRows = 0;
     Palette pal{};
     std::vector<Frame> frames;
     std::vector<Step> steps;
+    // ByteRun1 packets end at row boundaries. After an overrun we can
+    // recover an intact suffix if all its packet boundaries agree on the
+    // new alignment. Refuse ambiguous or large repairs.
+    static unsigned recover(Frame &frame, const Frame &next, Bytes body)
+    {
+        if (frame.w != next.w || frame.h != next.h || frame.x != next.x || frame.y != next.y ||
+            frame.mask != next.mask || frame.w % 2 || frame.h < 6)
+            return false;
+        const size_t count = frame.pixels.size(), width = frame.w;
+        std::vector<uint8_t> decoded;
+        std::vector<size_t> ends;
+        for (size_t i = 0; i < body.size();)
+        {
+            int op = int8_t(body[i++]);
+            if (op == -128)
+                continue;
+            if (op < 0)
+            {
+                if (i == body.size())
+                    return false;
+                decoded.insert(decoded.end(), 1 - op, body[i++]);
+            }
+            else
+            {
+                if (i + op + 1 > body.size())
+                {
+                    if (i == body.size())
+                        break; // alignment byte
+                    return false;
+                }
+                decoded.insert(decoded.end(), body.begin() + i, body.begin() + i + op + 1);
+                i += op + 1;
+            }
+            if (decoded.size() > count + 128)
+                return false;
+            ends.push_back(decoded.size());
+        }
+        if (decoded.size() <= count)
+            return false;
+        size_t extra = decoded.size() - count;
+        auto boundary = [&](size_t offset) { return std::binary_search(ends.begin(), ends.end(), offset); };
+        size_t first = 0, after = count;
+        while (first < count && boundary(first + width))
+            first += width;
+        while (after > width && boundary(after - width + extra))
+            after -= width;
+        if (!first || after <= first || after - first > 2 * width || count - after < 3 * width)
+            return false;
+        std::copy(next.pixels.begin() + first, next.pixels.begin() + after, frame.pixels.begin() + first);
+        std::copy(decoded.begin() + after + extra, decoded.end(), frame.pixels.begin() + after);
+        return unsigned((after - first) / width);
+    }
     explicit Image(Bytes b)
     {
         bool planar = str(slice(b, 8, 4)) == "ILBM";
         Bytes header;
         int remap = 0;
         size_t memory = 0;
+        Bytes damaged;
         for (size_t p = 12; p + 8 <= b.size();)
         {
             auto tag = str(slice(b, p, 4));
@@ -108,6 +161,7 @@ struct Image
                 }
             if (raw.size() < count)
                 throw std::runtime_error("short bitmap run");
+            bool overlong = raw.size() > count;
             if (raw.size() > count)
             {
                 raw.resize(count);
@@ -131,6 +185,15 @@ struct Image
                             c = raw[y * row + x];
                     }
             }
+            if (!damaged.empty())
+            {
+                if (auto restored = recover(frames.back(), f, damaged))
+                {
+                    --clipped;
+                    recoveredRows += restored;
+                }
+            }
+            damaged = overlong && !planar && row == f.w ? d : Bytes{};
             frames.push_back(std::move(f));
         }
         if (frames.empty())
@@ -258,6 +321,7 @@ struct Disc
     int verify()
     {
         int errors = 0, pictures = 0, frames = 0, steps = 0, voices = 0, scripts = 0, clipped = 0;
+        unsigned recoveredRows = 0;
         for (auto &[name, b] : files)
             try
             {
@@ -268,6 +332,7 @@ struct Disc
                     frames += int(img.frames.size());
                     steps += int(img.steps.size());
                     clipped += img.clipped;
+                    recoveredRows += img.recoveredRows;
                 }
                 if (name.ends_with(".voc") || name.ends_with(".vocv"))
                 {
@@ -284,7 +349,7 @@ struct Disc
             }
         std::cout << "{\"images\":" << pictures << ",\"frames\":" << frames << ",\"steps\":" << steps
                   << ",\"voices\":" << voices << ",\"scripts\":" << scripts << ",\"clipped\":" << clipped
-                  << ",\"errors\":" << errors << "}\n";
+                  << ",\"recoveredRows\":" << recoveredRows << ",\"errors\":" << errors << "}\n";
         return errors ? 1 : 0;
     }
 };
