@@ -45,7 +45,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
     auto digits = [&](int x, int y, int value, int n) {
         for (int i = n - 1; i >= 0; --i)
         {
-            sprite("bumpr6", x + i * 16, y, value % 10);
+            sprite("bumpr6", x + i * 14, y, value % 10);
             value /= 10;
         }
     };
@@ -292,8 +292,8 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
     }
     else if (name == "pinball")
     {
-        sprite("bumpr8c", 8, 10);
-        sprite("bumpr8b", 568, 10);
+        sprite("bumpr8c", 8, 11);
+        sprite("bumpr8b", 568, 11);
         sprite("bumpr8a", 488, 420, now - launchTime < 150);
         for (int i = 0; i < int(bumpers.size()); ++i)
         {
@@ -310,7 +310,7 @@ inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now, const P
         if (firing)
             sprite("bumpr2f", int(px) - 12, int(py) - 12);
         if (shots < 5 || score)
-            digits(25, 444, score, 8);
+            digits(24, 444, score, 9);
     }
 }
 } // namespace jeep

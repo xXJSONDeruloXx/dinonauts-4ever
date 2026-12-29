@@ -80,7 +80,7 @@ struct Activity
     double px = 0, py = 0, vx = 0, vy = 0;
     int shots = 5, score = 0, object = -1;
     bool firing = false, launching = false;
-    int launchTime = -2000, flipTime = -2000, railScoreTime = -2000;
+    int launchTime = -2000, flipTime = -2000;
     struct Bumper
     {
         std::string id;
@@ -123,9 +123,9 @@ struct Activity
             return "crane1.lbm";
         }
         if (name == "pinball")
-            bumpers = {{"1a", 246, 323}, {"1b", 493, 142}, {"1c", 496, 222}, {"1d", 549, 103}, {"1f", 562, 256},
-                       {"1g", 497, 303}, {"2d", 384, 194}, {"2d", 82, 264},  {"4a", 23, 181},  {"4b", 77, 121},
-                       {"4c", 160, 117}, {"4d", 22, 98},   {"5", 562, 178},  {"1h", 571, 343}};
+            bumpers = {{"1a", 246, 323}, {"1b", 493, 142}, {"1c", 496, 222}, {"1g", 497, 303}, {"1d", 549, 103},
+                       {"5", 562, 178},  {"1f", 562, 256}, {"1h", 571, 343}, {"4a", 23, 181},  {"4b", 77, 121},
+                       {"4c", 160, 117}, {"4d", 22, 98},   {"2d", 384, 194}, {"2d", 82, 264}};
         if (name == "music")
             return "keyboard.lbm";
         return name + ".lbm";
@@ -479,12 +479,14 @@ struct Activity
                 }
                 shots--;
                 firing = launching = true;
+                gateOpen = true;
+                previousHit = -1;
                 launchTime = now;
                 px = 464;
-                py = 425;
+                py = 455;
                 vx = 0;
                 vy = 0;
-                last = now;
+                last = now + loaderDelay;
                 sound(d, play, "loader");
             }
             else if (!firing)
@@ -537,148 +539,144 @@ struct Activity
         }
         if (slideshow >= 0 && (now - slideshow) >= int(slides.size()) * slideDuration())
             slideshow = -1;
-        while (firing && last + 5 <= now)
+        while (firing && last + 55 <= now)
         {
-            last += 5;
+            last += 55;
             if (launching)
             {
-                // The loader pauses at the bottom, then accelerates the ball
-                // into the top deflector. Keep this separate from gravity.
-                int elapsed = std::max(0, last - launchTime - 420);
-                py = 425 - .00087 * elapsed * elapsed;
-                if (py > 106)
+                int step = (last - launchTime - loaderDelay) / 55;
+                py = 455 - 1.5 * step * (step + 1);
+                vy = -3 * step;
+                if (py >= 181)
                     continue;
                 launching = false;
-                py = 106;
-                vx = -525;
-                vy = 0;
-                score += 10;
-                sound(d, play, "bumpjet");
+                continue;
             }
-            vy += 1.55;
-            px += vx * .005;
-            py += vy * .005;
-            // Resolve the closest point on a rail, including rounded endpoints.
-            auto rail = [&](double x, double y, double x2, double y2, double radius = 12., double bounce = .91) {
-                double u = x2 - x, v = y2 - y;
-                double t = std::clamp(((px - x) * u + (py - y) * v) / (u * u + v * v), 0., 1.);
-                double dx = px - x - t * u, dy = py - y - t * v;
-                double length = std::hypot(dx, dy);
-                if (length < .001 || length >= radius)
-                    return false;
-                dx /= length;
-                dy /= length;
-                px += (radius - length) * dx;
-                py += (radius - length) * dy;
-                double normal = dx * vx + dy * vy;
-                if (normal >= 0)
-                    return false;
-                vx -= (1 + bounce) * normal * dx;
-                vy -= (1 + bounce) * normal * dy;
-                return true;
-            };
-            if (rail(159, 112, 259, 12, 12, 1.) || rail(382, 12, 481, 111, 12, 1.))
+            if (!d.pinTable)
+                d.pinTable.emplace(d.files.at("winjeep.exe"));
+            pinStep(d, play);
+        }
+    }
+    static constexpr int loaderDelay = 245;
+    int previousHit = -1;
+    bool gateOpen = false;
+    uint32_t jetSeed = 1;
+    double jitter()
+    {
+        // The Win16 runtime uses a 32-bit linear congruential generator.
+        // Keep jet variation independent of puzzle shuffles and UI events.
+        jetSeed = 0x015a4e35u * jetSeed + 1;
+        return 2. * ((jetSeed >> 16) & 32767) / 32767. - 1.;
+    }
+    void pinStep(Disc &d, const Play &play)
+    {
+        vy += .9;
+        if (last - flipTime < 150 && last >= flipTime && px > 340 && px < 433 && py > 342 && py < 430)
+        {
+            vx = -10;
+            vy = -20;
+            previousHit = 18;
+        }
+        for (int depth = 0; depth < 4; ++depth)
+        {
+            double first = 2;
+            int hit = -1, edge = 0;
+            double tx = 0, ty = 0;
+            for (int i = 0; i < 24; ++i)
             {
-                vx *= .82;
-                vy *= .62;
-                score += 10;
-                sound(d, play, "bmpslide");
+                if (i == previousHit || (i == 22 && gateOpen))
+                    continue;
+                int x = 0, y = 0;
+                if (i < 14)
+                {
+                    auto &b = bumpers[i];
+                    x = b.x;
+                    y = b.y;
+                    if (i < 8)
+                    {
+                        auto &f = d.image("bumpr" + b.id + ".mbm").frames.front();
+                        x += f.x;
+                        y += f.y;
+                    }
+                }
+                auto &h = d.pinTable->shapes[i].hull;
+                for (int j = 0; j < int(h.size()); ++j)
+                {
+                    auto a = h[j], b = h[(j + 1) % h.size()];
+                    double dx = b.x - a.x, dy = b.y - a.y;
+                    double denom = vx * dy - vy * dx;
+                    if (std::abs(denom) < 1.e-8)
+                        continue;
+                    double ax = x + a.x - px, ay = y + a.y - py;
+                    double t = (ax * dy - ay * dx) / denom;
+                    double u = (ax * vy - ay * vx) / denom;
+                    auto side = [&](double x0, double y0) {
+                        return dx * (int(y0) - y - a.y) - dy * (int(x0) - x - a.x);
+                    };
+                    // The broad phase uses truncated pixel coordinates. The
+                    // intersection itself uses the continuous path, so an
+                    // endpoint touching a rail can give a small negative t.
+                    if (side(px, py) * side(px + vx, py + vy) <= 0 && std::abs(t) < std::abs(first) && u >= 0 && u <= 1)
+                    {
+                        first = t;
+                        hit = i;
+                        edge = j;
+                        tx = dx;
+                        ty = dy;
+                    }
+                }
             }
-            if (rail(159, 353, 304, 432) && last - railScoreTime >= 250)
+            if (hit < 0)
             {
-                railScoreTime = last;
-                score += 20;
-                sound(d, play, "bmpslide");
-            }
-            rail(440, 325, 406, 361);
-            rail(346, 432, 441, 432);
-            if (rail(440, 180, 481, 141, 12, 1.))
-            {
-                vx *= .71;
-                vy *= .76;
-                score += 5;
-            }
-            int phase = last - flipTime;
-            bool rising = phase >= 0 && phase < 150;
-            if (rail(418, 375, 355, rising ? 352 : 425, 18) && rising)
-            {
-                vx = -110;
-                vy = -360;
-                score += 5;
-            }
-            if (px < 171)
-            {
-                px = 171;
-                if (vx < 0)
-                    score += 5;
-                vx = std::abs(vx) * .6;
-                vy *= .65;
-            }
-            double right = py >= 180 ? 429 : 469;
-            if (px > right && vx > 0)
-            {
-                px = right;
-                vx = -vx;
-                score += 5;
-            }
-            if (py < 24)
-            {
-                py = 24;
-                vy = std::abs(vy);
-                score += 5;
-            }
-            if (py > 435)
-            {
-                firing = false;
+                px += vx;
+                py += vy;
+                previousHit = -1;
                 break;
             }
-            for (auto &b : bumpers)
+            auto &s = d.pinTable->shapes[hit];
+            score += s.points;
+            if (hit < 14)
+                bumpers[hit].flash = last + 120;
+            px = std::round(px + first * vx);
+            py = std::round(py + first * vy);
+            if (s.jet && (std::abs(vx) >= 2 || std::abs(vy) >= 2))
             {
-                if (b.x < 145 || b.x > 440)
-                    continue;
-                auto &f = d.image("bumpr" + b.id + ".mbm").frames.front();
-                if (b.id.starts_with("4"))
-                {
-                    bool vertical = b.id == "4b" || b.id == "4c";
-                    int cx = b.x + f.w / 2, cy = b.y + f.h / 2;
-                    int ax = vertical ? (b.id == "4c" ? 18 : -18) : 0;
-                    int ay = vertical ? 0 : (b.id == "4a" ? -18 : 18);
-                    int dx = vertical ? 0 : 44, dy = vertical ? 44 : 0;
-                    if (rail(cx + ax, cy + ay, cx - ax + dx, cy - ay + dy, 20, .59) ||
-                        rail(cx + ax, cy + ay, cx - ax - dx, cy - ay - dy, 20, .59) ||
-                        rail(cx - ax + dx, cy - ay + dy, cx - ax - dx, cy - ay - dy))
-                    {
-                        score += 200;
-                        b.flash = last + 120;
-                        sound(d, play, "bmpnojet");
-                    }
-                    continue;
-                }
-                if (b.id == "2d")
-                {
-                    if (rail(b.x + 17, b.y + 17, b.x + 17, b.y + 85, 29))
-                    {
-                        score += 200;
-                        b.flash = last + 120;
-                        sound(d, play, "bmpslide");
-                    }
-                    continue;
-                }
-                double dx = px - b.x - f.w * .5, dy = py - b.y - f.h * .5, len = std::hypot(dx, dy);
-                if (len < 1 || len > 12 + std::min(f.w, f.h) * .5)
-                    continue;
-                double dot = (vx * dx + vy * dy) / len;
-                if (dot >= 0)
-                    continue;
-                double impulse = std::max(125., -dot) - dot;
-                vx += impulse * dx / len;
-                vy += impulse * dy / len;
-                if (b.flash > last)
-                    continue;
-                score += b.id.starts_with("1") ? 1000 : 200;
-                b.flash = last + 120;
+                double theta = edge * PinTable::angle;
+                vx = 20 * std::cos(theta) + jitter();
+                vy = 20 * std::sin(theta) + jitter() + .9;
+                sound(d, play, "bumpjet");
+            }
+            else
+            {
+                double projection = 2 * (tx * vx + ty * vy) / (tx * tx + ty * ty);
+                vx = (projection * tx - vx) * s.bounce;
+                vy = (projection * ty - vy) * s.bounce;
                 sound(d, play, "bmpnojet");
             }
+            previousHit = hit;
+        }
+        if (py < 100)
+            gateOpen = false;
+        if (px <= 168)
+        {
+            px = 169;
+            vx = vy = 1;
+        }
+        if (px >= 475)
+        {
+            px = 471;
+            vx = -1;
+            vy = 1;
+        }
+        if (py >= 460)
+        {
+            py = 458;
+            vy = -2;
+        }
+        if (py >= 455)
+        {
+            py = 455;
+            firing = false;
         }
     }
     void draw(Disc &d, std::vector<uint32_t> &rgb, int now, const Palette &palette);

@@ -1,6 +1,8 @@
 #pragma once
 #include "archive.hpp"
 #include "mapped_disc.hpp"
+#include "pinball.hpp"
+#include <optional>
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -294,6 +296,7 @@ struct Disc
     std::map<std::string, Bytes> files;
     std::map<std::string, Image> images;
     std::map<std::string, Sample> samples;
+    std::optional<PinTable> pinTable;
     explicit Disc(const std::filesystem::path &path) : data(path)
     {
         for (auto &file : iso_root(data.bytes(), true))
@@ -301,7 +304,7 @@ struct Disc
             if (file.name.ends_with(".bag"))
                 for (auto &e : bag(file.bytes))
                     files.emplace(e.name, e.bytes);
-            if (file.name.ends_with(".mid"))
+            if (file.name.ends_with(".mid") || file.name == "winjeep.exe")
                 files.emplace(file.name, file.bytes);
         }
     }

@@ -14,6 +14,7 @@
 !engine.hpp
 !player.hpp
 !activity.hpp
+!pinball.hpp
 !activity_draw.hpp
 !journey.cpp
 !session.hpp

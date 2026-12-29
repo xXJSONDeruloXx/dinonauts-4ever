@@ -184,8 +184,8 @@ try
         tap(180, 440);
         advance(600);
     }
-    check(a.blocks.size() == 3 && a.blocks[0].shape == 2 && a.blocks[0].row == 0 &&
-              a.blocks[1].shape == 3 && a.blocks[1].row == 1 && a.blocks[2].shape == 1 && a.blocks[2].row == 1,
+    check(a.blocks.size() == 3 && a.blocks[0].shape == 2 && a.blocks[0].row == 0 && a.blocks[1].shape == 3 &&
+              a.blocks[1].row == 1 && a.blocks[2].shape == 1 && a.blocks[2].row == 1,
           "blueprint arrow");
     enter("crane");
     tap(190, 440);
@@ -297,17 +297,38 @@ try
     flipped.tick(disc, {}, e.now + 200);
     advance(200);
     check(a.py == flipped.py && a.vy == flipped.vy, "flipper cannot redirect a distant ball");
-    // Frame samples from a hands-off launch in the Windows 3.1 reference.
-    // Allow for its 100 ms capture interval and the guest window offset.
-    for (auto [ms, x, y, points] : std::array<std::array<int, 4>, 4>{
-             {{1166, 377, 108, 10}, {1666, 228, 61, 210}, {2259, 348, 58, 220}, {3384, 349, 101, 225}}})
+    // Captured Windows 3.1 ball centers with the title-bar offset removed.
+    // The guest and host clocks differ by less than two simulation ticks.
+    for (auto [ms, x, y, points] : std::array<std::array<int, 4>, 16>{{{462, 464, 425, 0},
+                                                                       {1166, 377, 108, 10},
+                                                                       {1666, 228, 61, 210},
+                                                                       {2259, 348, 58, 220},
+                                                                       {3384, 349, 101, 225},
+                                                                       {4650, 202, 361, 230},
+                                                                       {6931, 183, 349, 2470},
+                                                                       {9025, 284, 299, 3685},
+                                                                       {11337, 347, 413, 3720},
+                                                                       {13400, 229, 316, 4745},
+                                                                       {15509, 247, 315, 6765},
+                                                                       {17619, 304, 317, 9165},
+                                                                       {19884, 346, 406, 9200},
+                                                                       {21978, 242, 244, 10220},
+                                                                       {24087, 378, 346, 10240},
+                                                                       {28478, 323, 410, 11505}}})
     {
-        advance(a.launchTime + ms - e.now);
-        check(std::abs(a.px - x) < 28 && std::abs(a.py - y) < 28 && a.score == points, "pinball opening trajectory");
+        bool found = false;
+        while (e.now - a.launchTime < ms + 100)
+        {
+            e.tick(e.now + 5);
+            if (std::abs(a.last - a.launchTime - ms) <= 100 && int(a.px) == x && int(a.py) == y && a.score == points)
+                found = true;
+        }
+        check(found, "pinball trajectory or score");
     }
     for (int i = 0; i < 300 && a.firing; i++)
         advance(200);
-    check(!a.firing && a.score > 0 && a.px > 300 && a.px < 350, "pinball scoring and drain");
+    check(!a.firing && a.score == 11530 && a.px > 300 && a.px < 350 && std::abs(a.last - a.launchTime - 30212) < 100,
+          "pinball scoring and drain");
     for (int ms = fine.last + 17; ms < e.now; ms += 17)
         fine.tick(disc, {}, ms);
     fine.tick(disc, {}, e.now);

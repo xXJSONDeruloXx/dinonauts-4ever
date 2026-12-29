@@ -1,6 +1,6 @@
 # Dinonauts 4ever · JEEP Native preview
 
-A work-in-progress C++20 runtime for the 1995 Windows edition of **Dinonauts: Adventures in Space**. Bring your own disc image. The native player reads the game's original scripts, artwork, animations, bitmap font and voices from the ISO. It runs without DOSBox, Windows 3.1 or WINJEEP.EXE.
+A work-in-progress C++20 runtime for the 1995 Windows edition of **Dinonauts: Adventures in Space**. Bring your own disc image. The native player reads the game's original scripts, artwork, animations, bitmap font and voices from the ISO. Pinball also reads the board geometry and scoring table from the data segment of the disc's WINJEEP.EXE. All gameplay runs in native code. The player never executes the Win16 program.
 
 ## DOSBox and native captures
 
@@ -46,7 +46,7 @@ The extended run enters **148 of 149 master entries** through gameplay, includin
 
 The separate activity tests exercise tile swaps, keyboard recording and playback, crane stacking, pinball collisions, clock controls, scaling, gravity changes and slideshow soundtracks. On the repair screen, each tool and part has a cursor with its own pickup point.
 
-**Known differences.** Pinball physics and scoring, crane objectives, clock alarms, scaling and some movement sequences remain approximate. Dialogue, music timing, palette cycles and transitions need more comparison. On the tested disc the decoder substitutes two damaged rows in one `cityclk1.mbm` frame from the next frame and realigns the remaining original rows. The ISO stays read-only. Quick saves depend on the runtime version and the disc. New saves preserve the clock's starting minute. In-progress sounds may restart or be skipped on load. The player does not import original saves.
+**Known differences.** Pinball flipper input and custom layouts, crane objectives, clock alarms, scaling and some movement sequences remain approximate. Dialogue, music timing, palette cycles and transitions need more comparison. On the tested disc the decoder substitutes two damaged rows in one `cityclk1.mbm` frame from the next frame and realigns the remaining original rows. The ISO stays read-only. Quick saves depend on the runtime version and the disc. New saves preserve the clock's starting minute. In-progress sounds may restart or be skipped on load. The player does not import original saves.
 
 ## Headless native testing
 
@@ -112,7 +112,9 @@ For a muted test of the original, point `silent_reference.py` at the private-des
 
 Omit `--slot` for a normal boot. A nonzero slot substitutes the desired entry in a temporary master script for isolated startup tests. Navigation from that entry can differ from normal gameplay. Repeat `--click` for additional input. The runner samples during holds, stores BMPs and capture.jsonl, then prints a JSON summary. The 100 ms example takes about 420 MiB. The guest mouse driver applies acceleration, so check clicks against the recorded frames. The native CLI uses direct 640×480 coordinates.
 
-The pinball test compares the opening shot against four observations from a muted original run. It checks position within 28 pixels and exact cumulative scores of 10, 210, 220 and 225. Later rebounds and the final score still diverge.
+For the full first pinball shot, run the same command with a fresh directory and `--seconds 45`. Leave the flipper alone. The original and native player both drained the first ball at about 30.2 seconds with **11,530 points**. Across two muted reference runs, 422 tracked ball centers matched native positions within 100 ms after accounting for the guest title bar. This checks one starting layout and one input sequence.
+
+The activity test checks exact ball centers and cumulative scores at 16 points with a 100 ms timing tolerance, then checks the drain, final score and independence from render cadence. The simulation uses 55 ms ticks, integer hit tests and fractional velocity. The table reader targets the tested 1995 Windows edition.
 
 ### WineVDM and custom reference commands
 
