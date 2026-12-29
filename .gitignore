@@ -8,3 +8,17 @@
 !archive.hpp
 !inspect.cpp
 !test_archive.cpp
+!media.hpp
+!native.cpp
+!engine.hpp
+!player.hpp
+!activity.hpp
+!activity_draw.hpp
+!journey.cpp
+!session.hpp
+!test_activity.cpp
+!compare.cpp
+!capture_scenes.py
+!docs/
+!docs/dos-*.png
+!docs/native-*.png

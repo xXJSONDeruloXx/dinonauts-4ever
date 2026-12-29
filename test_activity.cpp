@@ -1,0 +1,146 @@
+#include "session.hpp"
+using namespace jeep;
+
+static void check(bool ok, const char *message)
+{
+    if (!ok)
+        throw std::runtime_error(message);
+}
+int main(int argc, char **argv)
+try
+{
+    if (argc != 2)
+        return 2;
+    Disc disc(argv[1]);
+    Engine e(disc);
+    int count = 0;
+    e.play = [&](const Sample &s) {
+        check(s.rate >= 4000 && !s.pcm.empty(), "empty voice");
+        ++count;
+    };
+    auto &a = e.activity;
+    auto advance = [&](int ms) {
+        e.tick(e.now + ms);
+        e.render();
+    };
+    auto enter = [&](const std::string &id) {
+        e.load(e.labels.at(id + ".app"));
+        advance(500);
+    };
+    auto tap = [&](int x, int y) {
+        e.click(x, y);
+        advance(100);
+    };
+    enter("puzzle");
+    for (int n = 2; n <= 4; ++n)
+    {
+        tap(112, 65 + (n - 2) * 90);
+        check(a.grid == n, "puzzle dimension");
+        auto tile = [&](int i) { tap(170 + (2 * (i % n) + 1) * 304 / (2 * n), 8 + (2 * (i / n) + 1) * 300 / (2 * n)); };
+        for (int i = 0; i < n * n; i++)
+            if (a.tiles[i] != i)
+            {
+                int j = int(std::find(a.tiles.begin(), a.tiles.end(), i) - a.tiles.begin());
+                tile(i);
+                tile(j);
+            }
+        check(a.solved >= 0, "could not solve puzzle");
+        advance(400);
+    }
+    enter("music");
+    tap(538, 198);
+    tap(22, 398);
+    tap(51, 340);
+    tap(100, 420);
+    tap(538, 198);
+    check(a.recordingData.size() == 3 && !a.recording, "key recording");
+    int before = count;
+    tap(546, 250);
+    advance(1000);
+    check(count == before + 3, "key replay");
+    for (int i = 0; i < 19; i++)
+    {
+        tap(360, 230);
+        advance(750);
+        check(!a.song.empty() && a.book == i, "songbook");
+    }
+    enter("crane");
+    tap(185, 438);
+    tap(325, 287);
+    check(a.stacks[1] == std::vector<int>{6}, "crane transfer");
+    tap(35, 285);
+    tap(325, 287);
+    check(a.stacks[1] == std::vector<int>{6, 6}, "crane stacking");
+    tap(325, 287);
+    tap(405, 287);
+    check(a.stacks[1].size() == 1 && a.stacks[3].size() == 1, "crane relocation");
+    for (int i = 1; i <= 13; i++)
+    {
+        tap(455, 414);
+        check(a.blueprint == i % 13, "crane blueprint");
+    }
+    tap(603, 371);
+    check(a.stacks[1].empty() && a.stacks[3].empty(), "crane demolition");
+    enter("scaler");
+    for (int i = 0; i < 4; i++)
+    {
+        tap(190 + i * 80, 438);
+        tap(365, 300);
+        check(a.animal == i && a.level == 1, "scale up");
+        tap(250, 300);
+        check(a.level == 0, "scale down");
+    }
+    enter("xxxclock");
+    tap(325, 384);
+    int start = a.clockMinutes(e.now);
+    advance(61000);
+    check(a.clockMinutes(e.now) == start, "clock stop");
+    tap(407, 378);
+    check(a.clockMinutes(e.now) == (start + 5) % 1440, "clock adjust");
+    enter("turvy");
+    for (int pet : {237, 375})
+    {
+        tap(pet, 266);
+        for (int i : {1, 2, 3, 0, 2, 1, 3, 2, 0, 3, 1, 0})
+        {
+            int x[] = {320, 348, 320, 294}, y[] = {191, 222, 245, 222};
+            tap(x[i], y[i]);
+            check(a.dir == i, "gravity direction");
+            advance(1600);
+        }
+    }
+    enter("pinball");
+    tap(550, 438);
+    check(a.shots == 4 && a.firing, "launch");
+    for (int i = 0; i < 80 && a.firing; i++)
+        advance(200);
+    check(!a.firing, "pinball never drains");
+    enter("slides");
+    for (int i = 0; i < 6; ++i)
+        tap(44 + i * 93, 50);
+    check(a.slides.size() == 6, "slide selection");
+    std::set<std::string> songs;
+    for (int i = 0; i < 6; i++)
+    {
+        tap(500, 390);
+        check(a.slideshow >= 0 && e.disc->files.contains(e.music), "slide soundtrack");
+        songs.insert(e.music);
+        advance(40000);
+        check(e.music.empty(), "soundtrack stop");
+        tap(255, 340);
+    }
+    check(songs.size() == 6, "slide music selection");
+    tap(500, 390);
+    check(a.slideshow >= 0, "slide playback");
+    advance(4000);
+    tap(320, 240);
+    tap(90, 247);
+    check(a.slides.size() == 5 && a.slideshow < 0, "slide removal");
+    std::cout << "8 activity input checks passed, " << count << " audio events\n";
+    return 0;
+}
+catch (std::exception &err)
+{
+    std::cerr << err.what() << "\n";
+    return 1;
+}

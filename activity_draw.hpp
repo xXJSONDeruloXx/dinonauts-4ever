@@ -1,0 +1,235 @@
+#pragma once
+#include "activity.hpp"
+namespace jeep
+{
+inline void Activity::draw(Disc &d, std::vector<uint32_t> &rgb, int now)
+{
+    auto dot = [&](int x, int y, uint32_t color) {
+        if (x >= 0 && x < 640 && y >= 0 && y < 480)
+            rgb[y * 640 + x] = color;
+    };
+    auto sprite = [&](std::string id, int x, int y, int frame = 0, int width = 0, int height = 0) {
+        auto &img = d.image(id + ".mbm");
+        auto &f = img.frames.at(frame % img.frames.size());
+        if (!width)
+            width = f.w;
+        if (!height)
+            height = f.h;
+        for (int j = 0; j < height; j++)
+            for (int i = 0; i < width; i++)
+            {
+                auto c = f.pixels[(j * f.h / height) * f.w + i * f.w / width];
+                if (c != f.mask)
+                    dot(x + i, y + j, img.pal[c]);
+            }
+    };
+    auto box = [&](int x, int y, int w, int h) {
+        for (int i = 0; i < w; ++i)
+        {
+            dot(x + i, y, 0xffffff);
+            dot(x + i, y + h - 1, 0xffffff);
+        }
+        for (int j = 0; j < h; ++j)
+        {
+            dot(x, y + j, 0xffffff);
+            dot(x + w - 1, y + j, 0xffffff);
+        }
+    };
+    auto digits = [&](int x, int y, int value, int n) {
+        for (int i = n - 1; i >= 0; --i)
+        {
+            sprite("bumpr6", x + i * 16, y, value % 10);
+            value /= 10;
+        }
+    };
+    if (name != "pinball")
+    {
+        bool high = name == "music";
+        sprite("music1d", high ? 0 : 10, high ? 40 : 400);
+        sprite("music1f", high ? 575 : 570, high ? 36 : 400);
+    }
+    if (name == "puzzle")
+    {
+        auto &img = d.image("puzzle" + std::to_string(choice + 6) + ".mbm");
+        int k = solved < 0 ? 0 : ((now - solved) / 125) % img.frames.size();
+        auto &f = img.frames.at(k);
+        for (int j = 0; j < 300; ++j)
+            for (int i = 0; i < 304; ++i)
+            {
+                int x = i * grid / 304, y = j * grid / 300, t = tiles[y * grid + x];
+                int u = std::clamp(i + (t % grid - x) * 304 / grid, 0, 303);
+                int v = std::clamp(j + (t / grid - y) * 300 / grid, 0, 299);
+                if (hint > now || solved >= 0)
+                {
+                    u = i;
+                    v = j;
+                }
+                dot(170 + i, 8 + j, img.pal[f.pixels.at(v * f.w + u)]);
+            }
+        if (selected >= 0)
+            box(170 + (selected % grid) * 304 / grid, 8 + (selected / grid) * 300 / grid, 304 / grid, 300 / grid);
+        sprite("puzzle2d", 93, 45);
+        sprite("puzzle2b", 93, 135);
+        sprite("puzzle2c", 93, 225);
+        sprite("puzzle2e", 498, 225, hint > now);
+        sprite(std::array<std::string, 3>{"puzzle3c", "puzzle3a", "puzzle3d"}[choice], 498, 45);
+    }
+    else if (name == "scaler")
+    {
+        for (int i = 0; i < 4; ++i)
+            sprite("scaler2" + std::string(1, char('c' + i)), 160 + i * 80, 416, i == animal);
+        sprite("scaler2a", 238, 280);
+        sprite("scaler2b", 340, 283);
+        sprite("scaler1b", 236, 209);
+        sprite("scaler1b", 368, 201);
+        sprite("scaler1c", 239, 229);
+        sprite("scaler1c", 353, 229, 1);
+        auto id = "scaler3" + std::string(1, "bcad"[animal]);
+        auto &f = d.image(id + ".mbm").frames[0];
+        int w = f.w * (5 + level) / 5, h = f.h * (5 + level) / 5;
+        sprite(id, (side ? 528 : 102) - w / 2, 393 - h, (now - press < 240) ? 1 : 0, w, h);
+        sprite(id, side ? 92 : 518, 383, 0, 15, 15);
+    }
+    else if (name == "xxxclock")
+    {
+        int m = clockMinutes(now);
+        sprite(m >= 360 && m < 1080 ? "clock6a" : "clock6b", 63, 8);
+        sprite("clock3a", 51, 94);
+        sprite("clock3b", 468, 281);
+        sprite("clock4a", 453, 119);
+        sprite("clock4b", 90, 296);
+        sprite("clock7a", 201, 341);
+        sprite("clock7b", 382, 341);
+        sprite("clock7c", 285, 430);
+        sprite("clock7d", 390, 411);
+        sprite("clock7e", 290, 358, stopped);
+        sprite("clock7f", 339, 45, m >= 720);
+        sprite("clock9a", 285, 410, alarm);
+        digits(265, 45, ((m / 60 + 11) % 12 + 1) * 100 + m % 60, 4);
+        auto hand = [&](double phase, int len, int thickness, uint32_t color) {
+            double a = phase * 6.283185307;
+            for (int i = 0; i < len; ++i)
+                for (int j = -thickness; j <= thickness; ++j)
+                {
+                    double off = j * (len - i) / double(len);
+                    dot(319 + int(i * std::sin(a) + off * std::cos(a)), 216 + int(-i * std::cos(a) + off * std::sin(a)),
+                        color);
+                }
+        };
+        hand(m / 720., 76, 11, 0xbe0028);
+        hand(m / 60., 98, 8, 0xff0044);
+        hand(stopped ? 0 : ((now - clockStart) % 60000) / 60000., 86, 2, 0x042043);
+    }
+    else if (name == "music")
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            std::string id = std::array<std::string, 3>{"guitar", "drum", "trumpet"}[i];
+            if (instrument == i)
+                sprite(id, 62, 17, now - press < 300 ? 1 : 0);
+            else if ((instrument != 2 && i == 2) || (instrument == 2 && i == 0))
+                sprite(id, 278, 55, 0, 85, 50);
+            else
+                sprite(id, 417, 33, 0, 144, 132);
+        }
+        sprite("music1a", 21, 181);
+        sprite("music1b", 515, 180, recording);
+        sprite("music1c", 527, 227, replay >= 0);
+        sprite("book2", 208, 113, book >= 0 ? 0 : 5);
+        if (book >= 0)
+            sprite("book3", 212, 189, book + 1);
+        if (note >= 0 && now - press < 200)
+        {
+            constexpr int offset[] = {0, 21, 44, 65, 88, 132, 153, 176, 197, 220, 241, 264};
+            sprite("music6", 24 + 308 * (note / 12) + offset[note % 12], 319);
+        }
+    }
+    else if (name == "slides")
+    {
+        auto photo = [&](int n, int x, int y, int w, int h) {
+            std::string id = std::string("ss") + (n < 9 ? "0" : "") + std::to_string(n + 1) + ".lbm";
+            auto &img = d.image(id);
+            auto &f = img.frames[0];
+            for (int j = 0; j < h; ++j)
+                for (int i = 0; i < w; ++i)
+                    dot(x + i, y + j, img.pal[f.pixels[j * f.h / h * f.w + i * f.w / w]]);
+        };
+        if (slideshow >= 0 && !slides.empty())
+        {
+            photo(slides[((now - slideshow) / (6000 - slideSpeed * 1000)) % slides.size()], 0, 0, 640, 480);
+            return;
+        }
+        for (int i = 0; i < 12; ++i)
+            photo(i, (i < 6 ? 12 : 58) + (i % 6) * 93, i < 6 ? 27 : 109, 85, 62);
+        for (int i = 0; i < int(slides.size()); ++i)
+            photo(slides[i], 79 + i * 93, 231, 82, 60);
+        sprite("slides1a", 127, 314);
+        sprite("slides1b", 468, 359);
+        sprite("slides2", 151, 373, 4 - slideSpeed);
+        sprite("slides3", 200, 331, track);
+    }
+    else if (name == "crane")
+    {
+        int x = 20 + crane * 40;
+        int lift = 0;
+        for (auto &column : stacks)
+            lift = std::max(lift, 40 * int(column.size()) - 160);
+        sprite("crane1", x - 17, -lift);
+        sprite("crane4b", x - 14, 103 - lift, held < 0);
+        if (held > 0)
+            sprite("crane2" + std::string(1, char('a' + held)), x, 136 - lift, 1);
+        for (int i = 0; i < 6; ++i)
+            sprite("crane12" + std::string(1, char('a' + i)), 20 + 40 * i, 264);
+        for (int i = 0; i < 6; ++i)
+            sprite("crane2" + std::string(1, char('a' + supply[i])), 20 + 40 * i, 264, 1);
+        for (int i = 0; i < int(stacks.size()); ++i)
+            for (int j = 0; j < int(stacks[i].size()); ++j)
+                sprite("crane2" + std::string(1, char('a' + stacks[i][j])), 260 + 40 * i, 304 - 40 * j, 1);
+        if (now >= explosion && now - explosion < 600)
+            sprite("crane8", 310, 175, (now - explosion) / 100);
+        sprite("crane5a", 120, 365, 1);
+        sprite("crane3c", 155, 420, held < 0);
+        sprite("crane9", 574, 344);
+        sprite("crane13", 368, 367, blueprint);
+    }
+    else if (name == "turvy")
+    {
+        sprite("turvy1", 271, 174);
+        sprite("turvy2a", 223, 257);
+        sprite("turvy2b", 359, 252);
+        sprite("turvy5a", 306, 183, dir == 0);
+        sprite("turvy5b", 335, 209, dir == 1);
+        sprite("turvy5c", 280, 210, dir == 3);
+        sprite("turvy5d", 306, 240, dir == 2);
+        const char *paths[2][4] = {{"bkbg", "fclc", "aeai", "jdhd"}, {"blbg", "fdid", "aeaj", "kchc"}};
+        int x[][4] = {{46, 454, 213, 30}, {46, 441, 166, 37}};
+        int y[][4] = {{45, 62, 348, 122}, {46, 56, 327, 91}};
+        int from = turn ? previousDir : dir;
+        std::string id = animal ? "turvy4" : "turvy3";
+        id += paths[animal][from][dir];
+        auto &image = d.image(id + ".mbm");
+        int frame = dir == from ? 0 : std::min(int(image.frames.size()) - 1, (now - turn) / 60);
+        auto &f = image.frames[frame];
+        sprite(id, x[animal][from] - f.x, y[animal][from] - f.y, frame);
+    }
+    else if (name == "pinball")
+    {
+        sprite("bumpr8c", 9, 8);
+        sprite("bumpr8b", 570, 8);
+        sprite("bumpr8a", 488, 420);
+        for (int i = 0; i < int(bumpers.size()); ++i)
+        {
+            auto &b = bumpers[i];
+            sprite("bumpr" + b.id, b.x, b.y, object == i);
+        }
+        sprite("bumpr3a", 352, 338);
+        sprite("bumpr3b", 430, 127);
+        sprite("bumpr3c", 307, 436);
+        for (int i = 0; i < shots; ++i)
+            sprite("bumpr2f", 356 + i * 24, 443);
+        if (firing)
+            sprite("bumpr2f", int(px) - 12, int(py) - 12);
+        digits(21, 440, score, 8);
+    }
+}
+} // namespace jeep
