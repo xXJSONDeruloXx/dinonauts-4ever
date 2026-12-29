@@ -16,8 +16,9 @@ These pairs show the same scenes. Click either image to inspect its original 640
 | [![Scaler after 4.17 seconds of holding right](docs/dos-scaler.png)](docs/dos-scaler.png) | [![Native scaler after the same hold](docs/native-scaler.png)](docs/native-scaler.png) |
 | [![Gravity room after selecting the purple dinosaur and falling down](docs/dos-gravity.png)](docs/dos-gravity.png) | [![Native gravity room after the same selection and fall](docs/native-gravity.png)](docs/native-gravity.png) |
 | [![Pinball 3.384 seconds after launch](docs/dos-pinball.png)](docs/dos-pinball.png) | [![Native pinball at the same time, with 225 points](docs/native-pinball.png)](docs/native-pinball.png) |
+| [![Crane arrow assembled with three blocks in DOSBox](docs/dos-crane.png)](docs/dos-crane.png) | [![Crane arrow assembled with the native joystick and magnet](docs/native-crane.png)](docs/native-crane.png) |
 
-The left column uses DOSBox SVN, the Windows 3.1 S3 640×480 true-color driver and original game. Capture used windowed surface output with no scaler and mouse locking disabled. The first five pairs come from continuous play. The three activities use isolated starts and muted output. The title bar is part of the guest display. Results may differ with other drivers or configurations.
+The left column uses DOSBox SVN, the Windows 3.1 S3 640×480 true-color driver and original game. Capture used windowed surface output with no scaler and mouse locking disabled. The first five pairs come from continuous play. The four activities use isolated starts and muted output. The title bar is part of the guest display. Results may differ with other drivers or configurations.
 
 The right column comes straight from the native framebuffer. The renderer reads the background palette and applies the animation files' palette offsets. This recovers colors missing in the DOSBox title and flight captures. The screenshots document this particular comparison. They do not certify every color, transition or animation against period hardware.
 
@@ -25,7 +26,9 @@ The right column comes straight from the native framebuffer. The renderer reads 
 
     build\jeep-native.exe "D:\path\to\DINONAUTS.iso"
 
-Click the original hotspots. Hold a crane arrow to move continuously. Hold the scaler arrows to transfer size between the two characters. The player keeps the 4:3 aspect ratio and uses Windows audio for the disc's voices, effects and General MIDI tracks. The MIDI sequencer uses a temporary file during playback.
+Click the original hotspots. In the puzzle, pick a grid size to scramble the picture. In the crane room, hold an arrow to move, click the magnet switch to pick up or drop a piece, and click the folded upper corners of the blueprint to browse designs. The first design uses a square with two triangles balanced on top. On the scaler, hold the arrows to transfer size between the two characters.
+
+The player keeps the 4:3 aspect ratio and uses Windows audio for the disc's voices, effects and General MIDI tracks. The MIDI sequencer uses a temporary file during playback.
 
 | Key | Action |
 |---|---|

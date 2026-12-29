@@ -135,22 +135,58 @@ try
         check(!a.song.empty() && a.book == i, "songbook");
     }
     enter("crane");
-    tap(185, 438);
+    auto moveCrane = [&](int x) {
+        int steps = std::abs(x - a.craneX) / 4;
+        for (int i = 0; i < steps; ++i)
+        {
+            e.click(x > a.craneX ? 250 : 140, 406);
+            e.tick(e.now + 55);
+        }
+        advance(150);
+        check(a.craneX == x, "crane alignment");
+    };
     tap(325, 287);
-    check(a.stacks[1] == std::vector<int>{6}, "crane transfer");
-    tap(35, 285);
-    tap(325, 287);
-    check(a.stacks[1] == std::vector<int>{6, 6}, "crane stacking");
-    tap(325, 287);
-    tap(405, 287);
-    check(a.stacks[1].size() == 1 && a.stacks[3].size() == 1, "crane relocation");
-    for (int i = 1; i <= 13; i++)
+    tap(455, 414);
+    check(!a.blueprint && !a.crane && a.held < 0, "no teleport or blueprint skip");
+    for (int i = 1; i <= 13; ++i)
     {
-        tap(455, 414);
-        check(a.blueprint == i % 13, "crane blueprint");
+        tap(550, 363);
+        check(a.blueprint == i % 13, "forward blueprint corner");
     }
+    tap(370, 363);
+    check(a.blueprint == 12, "previous blueprint corner");
+    tap(550, 363);
+    tap(185, 438);
+    moveCrane(300);
+    tap(185, 438);
+    check(a.blocks.size() == 1 && a.blocks[0].shape == 6 && a.blocks[0].column == 7, "crane transfer");
+    moveCrane(20);
+    tap(185, 438);
+    moveCrane(320);
+    tap(185, 438);
+    check(a.stackHeight(7) == 2, "half-width overlap");
+    moveCrane(300);
+    tap(185, 438);
+    check(a.held < 0, "cannot lift a supporting block");
+    moveCrane(320);
+    tap(185, 438);
+    moveCrane(400);
+    tap(185, 438);
+    check(a.stackHeight(7) == 1 && a.stackHeight(12) == 1, "crane relocation");
     tap(603, 371);
-    check(a.stacks[1].empty() && a.stacks[3].empty(), "crane demolition");
+    check(a.blocks.empty(), "crane demolition");
+    // Arrow assembled in the original using only the joystick and magnet.
+    for (auto [source, target] : std::array<std::pair<int, int>, 3>{{{180, 440}, {60, 420}, {100, 460}}})
+    {
+        moveCrane(source);
+        tap(206, 440);
+        moveCrane(target);
+        tap(180, 440);
+        advance(600);
+    }
+    check(a.blocks.size() == 3 && a.blocks[0].shape == 2 && a.blocks[0].row == 0 &&
+              a.blocks[1].shape == 3 && a.blocks[1].row == 1 && a.blocks[2].shape == 1 && a.blocks[2].row == 1,
+          "blueprint arrow");
     enter("crane");
     tap(190, 440);
     advance(500);
@@ -162,7 +198,7 @@ try
     check(a.craneX == 280 && a.crane == 6 && a.held == 6, "crane travel");
     advance(150);
     tap(180, 440);
-    check(a.stacks.front().size() == 1 && a.joystick == 1, "crane release");
+    check(a.stackHeight(6) == 1 && a.joystick == 1, "crane release");
     enter("scaler");
     for (int i = 0; i < 4; i++)
     {

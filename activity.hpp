@@ -49,20 +49,33 @@ struct Activity
     int crane = 0, held = -1, blueprint = 0, explosion = -1000;
     int craneX = 20, craneMotion = -1000, joystick = 1;
     int dropColumn = -1, dropTime = -1000, pickupTime = -1000;
+    int dispenser = -1, refillStart = -1000;
     static int columnX(int column)
     {
-        return column < 6 ? 20 + column * 40 : 280 + (column - 6) * 40;
+        return column < 6 ? 20 + column * 40 : 280 + (column - 6) * 20;
     }
     static int nearestColumn(int x)
     {
         int result = 0;
-        for (int i = 1; i < 15; ++i)
+        for (int i = 1; i < 23; ++i)
             if (std::abs(x - columnX(i)) < std::abs(x - columnX(result)))
                 result = i;
         return result;
     }
     static constexpr int supply[] = {6, 3, 1, 5, 2, 4};
-    std::array<std::vector<int>, 9> stacks;
+    struct Block
+    {
+        int column, row, shape;
+    };
+    std::vector<Block> blocks;
+    int stackHeight(int col) const
+    {
+        int height = 0;
+        for (auto &block : blocks)
+            if (std::abs(col - block.column) < 2)
+                height = std::max(height, block.row + 1);
+        return height;
+    }
     double px = 0, py = 0, vx = 0, vy = 0;
     int shots = 5, score = 0, object = -1;
     bool firing = false, launching = false;
@@ -393,53 +406,61 @@ struct Activity
         {
             if (in(565, 341, 75, 56))
             {
-                stacks = {};
+                blocks.clear();
                 explosion = now;
                 dropColumn = -1;
                 held = -1;
                 sound(d, play, "explode");
             }
-            else if (in(358, 350, 200, 125))
+            else if (in(358, 348, 32, 34) || in(534, 348, 32, 34))
             {
-                blueprint = (blueprint + 1) % 13;
+                blueprint = (blueprint + (x < 400 ? 12 : 1)) % 13;
                 sound(d, play, "numchng");
             }
             else if (in(110, 360, 166, 60))
             {
                 joystick = x < 193 ? 0 : 2;
-                craneX = std::clamp(craneX + (joystick - 1) * 4, 20, columnX(14));
+                craneX = std::clamp(craneX + (joystick - 1) * 4, 20, columnX(22));
                 crane = nearestColumn(craneX);
                 if (now - craneMotion > 100)
                     sound(d, play, "cranert");
                 craneMotion = now;
             }
-            else if (in(150, 417, 92, 57) || y < 345)
+            else if (in(150, 420, 92, 54))
             {
-                if (y < 345)
-                    crane = nearestColumn(x - 20);
                 craneX = columnX(crane);
                 joystick = 1;
                 if (crane < 6)
                 {
                     held = held < 0 ? supply[crane] : -1;
+                    if (held > 0)
+                    {
+                        dispenser = crane;
+                        refillStart = now;
+                    }
                     pickupTime = now;
                     sound(d, play, "popup");
                 }
-                else if (auto &column = stacks[crane - 6]; held >= 0 && column.size() < 7)
+                else if (held >= 0 && stackHeight(crane) < 7)
                 {
-                    column.push_back(held);
-                    dropColumn = crane - 6;
+                    blocks.push_back({crane, stackHeight(crane), held});
+                    dropColumn = crane;
                     dropTime = now;
                     held = -1;
                     sound(d, play, "thump");
                 }
-                else if (held < 0 && !column.empty())
+                else if (held < 0)
                 {
-                    held = column.back();
-                    column.pop_back();
-                    dropColumn = -1;
-                    pickupTime = now;
-                    sound(d, play, "popup");
+                    for (auto it = blocks.begin(); it != blocks.end(); ++it)
+                        if (it->column == crane && it->row + 1 == stackHeight(crane))
+                        {
+                            held = it->shape;
+                            blocks.erase(it);
+                            dropColumn = -1;
+                            pickupTime = now;
+                            sound(d, play, "popup");
+                            break;
+                        }
                 }
             }
         }
